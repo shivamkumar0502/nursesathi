@@ -1,5 +1,6 @@
 import { verifyToken, hashPassword } from "./auth.js";
 import { DEFAULT_SITE } from "./content-api.js";
+import { signedR2Url } from "./file-api.js";
 
 const H = { "content-type": "application/json; charset=utf-8" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: H });
@@ -304,7 +305,7 @@ export async function handleAdminApi(request,db,env) {
     return json({notes:rows.map(n=>({id:idOf(n),title:n.title,subject:n.subject||"",chapter:n.chapter||"",category:n.category||"clinical",
       content:n.content||"",keyPoints:parsed(n.key_points,[]),pdfUrl:"",hasPdf:Boolean(n.pdf_url),pdfName:n.pdf_name||"",
       pdfSize:Number(n.pdf_size||0),isFree:n.is_free===undefined?true:bool(n.is_free),locked:false,lockReason:null,
-      isPublished:bool(n.is_published),sortOrder:Number(n.sort_order||0),createdAt:n.created_at}))});
+      isPublished:bool(n.is_published),sortOrder:Number(n.sort_order||0),createdAt:n.created_at}))) });
   }
   if(path==="/api/admin/notes" && method==="POST" || /^\/api\/admin\/notes\/\d+$/.test(path) && ["PUT","DELETE"].includes(method)) {
     const match=path.match(/\/(\d+)$/), id=match?Number(match[1]):null, b=method==="DELETE"?null:await readBody(request);
@@ -339,7 +340,7 @@ export async function handleAdminApi(request,db,env) {
       type:c.type||"recorded",status:c.status||"recorded",videoUrl:c.video_url||"",pdfUrl:"",pdfName:c.pdf_name||"",
       hasPdf:Boolean(c.pdf_url),thumbnailUrl:c.thumbnail_url||"",customThumbnail:c.thumbnail_url||"",locked:false,lockReason:null,
       description:c.description||"",scheduledAt:c.scheduled_at||"",durationMinutes:Number(c.duration_minutes||0),
-      isFree:c.is_free===undefined?true:bool(c.is_free),isPublished:bool(c.is_published),sortOrder:Number(c.sort_order||0),createdAt:c.created_at}))});
+      isFree:c.is_free===undefined?true:bool(c.is_free),isPublished:bool(c.is_published),sortOrder:Number(c.sort_order||0),createdAt:c.created_at}))) });
   }
   if(path==="/api/admin/classes" && method==="POST" || /^\/api\/admin\/classes\/\d+$/.test(path)&&["PUT","DELETE"].includes(method)){
     const match=path.match(/\/(\d+)$/),id=match?Number(match[1]):null,b=method==="DELETE"?null:await readBody(request);
