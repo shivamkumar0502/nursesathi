@@ -109,7 +109,9 @@ export async function openFile(url, { download = false, filename = 'document.pdf
       link.href = objectUrl;
       link.target = '_blank';
       link.rel = 'noopener';
+      document.body.appendChild(link);
       link.click();
+      link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     }
   } catch (error) {
