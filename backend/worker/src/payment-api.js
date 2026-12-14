@@ -1,4 +1,5 @@
 import { verifyToken, publicUser } from "./auth.js";
+import { DEFAULT_SITE } from "./content-api.js";
 
 const H={"content-type":"application/json; charset=utf-8"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:H});
@@ -31,7 +32,7 @@ async function currentUser(request,db,secret){
 }
 async function siteSettings(db){
   const row=await db.collection("settings").findOne({key:"site"});
-  return parse(row?.value,{});
+  return { ...DEFAULT_SITE, ...parse(row?.value,{}) };
 }
 async function razorpay(env,method,path,body){
   const keyId=env.RAZORPAY_KEY_ID,keySecret=env.RAZORPAY_KEY_SECRET;
