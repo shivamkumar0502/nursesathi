@@ -16,3 +16,8 @@ class_name = "MongoDBConnection"
 [[migrations]]
 tag = "v1"
 new_classes = ["MongoDBConnection"]
+
+[[r2_buckets]]
+binding = "ASSETS"
+bucket_name = "nursesathi-assets"
+preview_bucket_name = "nursesathi-assets-preview"
