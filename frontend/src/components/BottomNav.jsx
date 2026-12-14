@@ -14,7 +14,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md md:hidden"
+      className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
     >
       <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
         {NAV_ITEMS.map((item) => {

@@ -28,15 +28,13 @@ export default function Home() {
           <div className="pointer-events-none absolute right-0 top-0 -mr-8 -mt-8 h-32 w-32 rounded-full bg-amber-400/10 blur-2xl" />
           <div className="pointer-events-none absolute bottom-0 left-0 -mb-8 -ml-8 h-32 w-32 rounded-full bg-nurse-500/20 blur-2xl" />
 
-          <div className="relative mx-auto mb-3 h-24 w-24 md:h-28 md:w-28">
-            <div className="flex h-full w-full items-center justify-center rounded-full border-2 border-amber-400 bg-white p-1 shadow-lg">
-              <div className="relative flex h-full w-full flex-col items-center justify-center rounded-full border border-dashed border-nurse-600 bg-gradient-to-b from-sky-50 to-white p-1">
-                <span className="text-3xl md:text-4xl">{s.heroEmoji}</span>
-                <span className="mt-0.5 text-[7.5px] font-extrabold uppercase tracking-tighter text-nurse-800">{s.heroEmblemText}</span>
-              </div>
-            </div>
-            <span className="absolute -left-2 top-1/2 -translate-y-1/2 text-xl font-black text-red-500">✚</span>
-            <span className="absolute -right-2 top-1/2 -translate-y-1/2 text-xl font-black text-red-500">✚</span>
+          <div className="relative mx-auto mb-3 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400 bg-white p-1 shadow-lg sm:h-32 sm:w-32 md:h-36 md:w-36">
+            <img
+              src="/nursesathi-logo.jpeg"
+              alt="Nurse Sathi — Together for a Better Future"
+              className="h-full w-full rounded-full object-contain"
+              fetchPriority="high"
+            />
           </div>
 
           <div className="mb-2 inline-block rounded-xl border border-nurse-600/60 bg-nurse-950/90 px-4 py-1.5 shadow-inner md:px-8 md:py-2.5">
@@ -64,7 +62,7 @@ export default function Home() {
             </h3>
             <span className="text-[11px] font-medium text-slate-500">{s.modulesBadge}</span>
           </div>
-          <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6 md:gap-3 lg:flex-1 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-3 md:gap-4 lg:flex-1 lg:grid-cols-3">
             {(s.modules || []).map((m, i) => {
               const c = COLORS[m.color] || COLORS.blue;
               const external = /^https?:\/\//.test(m.link || '');
@@ -78,7 +76,7 @@ export default function Home() {
                 </>
               );
               const cls =
-                'flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-nurse-300 hover:shadow-md active:scale-95 md:py-4 lg:justify-center';
+                'flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-nurse-300 hover:shadow-md active:scale-95 sm:p-4 lg:justify-center';
               return external ? (
                 <a key={i} href={m.link} target="_blank" rel="noreferrer" className={cls}>
                   {inner}
