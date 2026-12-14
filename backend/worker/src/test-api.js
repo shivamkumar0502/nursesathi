@@ -41,11 +41,12 @@ const byId = (a, b) => Number(a.q_num || 0) - Number(b.q_num || 0) || Number(idO
 async function nextNumericId(db, name, collection) {
   const latest = await db.collection(collection).find({}, { projection: { _id: 1, id: 1 } }).sort({ _id: -1 }).limit(1).next();
   const seed = Math.max(Number(latest?._id) || 0, Number(latest?.id) || 0);
-  const result = await db.collection("_counters").findOneAndUpdate(
-    { _id: name }, { $max: { value: seed }, $inc: { value: 1 } },
-    { upsert: true, returnDocument: "after" },
+  const counters = db.collection("_counters");
+  await counters.updateOne({ _id: name }, { $setOnInsert: { value: seed } }, { upsert: true });
+  const result = await counters.findOneAndUpdate(
+    { _id: name }, { $inc: { value: 1 } }, { returnDocument: "after" },
   );
-  return result?.value?.value ?? result?.value ?? seed + 1;
+  return result?.value ?? seed + 1;
 }
 async function findTest(db, value) {
   const filter = /^\d+$/.test(String(value))
