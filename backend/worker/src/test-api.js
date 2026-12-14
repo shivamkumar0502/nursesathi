@@ -149,14 +149,21 @@ export async function handleTestApi(request, db, env) {
       answers: JSON.stringify(cleanAnswers), marked: JSON.stringify(marked), correct, incorrect, unattempted,
       total: rows.length, score, accuracy, time_spent: timeSpent, created_at: completedAt });
     const best = db.collection("test_best");
-    await best.updateOne({ test_id: testId, user_id: user.id },
-      { $setOnInsert: { test_id: testId, user_id: user.id },
-        $set: { updated_at: completedAt }, $max: { score } }, { upsert: true });
     const current = await best.findOne({ test_id: testId, user_id: user.id });
-    if (current && (score > Number(current.score) || (score === Number(current.score) && timeSpent < Number(current.time_spent ?? Infinity)))) {
-      await best.updateOne({ _id: current._id }, { $set: { score, accuracy, time_spent: timeSpent, updated_at: completedAt } });
-    } else if (current && current.time_spent === undefined) {
-      await best.updateOne({ _id: current._id }, { $set: { accuracy, time_spent: timeSpent, updated_at: completedAt } });
+    if (!current) {
+      try {
+        await best.insertOne({ test_id: testId, user_id: user.id, score, accuracy, time_spent: timeSpent, updated_at: completedAt });
+      } catch (error) {
+        // A concurrent first submission may have inserted the unique student/test row.
+        if (error?.code !== 11000) throw error;
+        await best.updateOne({ test_id: testId, user_id: user.id,
+          $or: [{ score: { $lt: score } }, { score, time_spent: { $gt: timeSpent } }] },
+        { $set: { score, accuracy, time_spent: timeSpent, updated_at: completedAt } });
+      }
+    } else if (score > Number(current.score) || (score === Number(current.score) && timeSpent < Number(current.time_spent ?? Infinity))) {
+      await best.updateOne({ test_id: testId, user_id: user.id,
+        $or: [{ score: { $lt: score } }, { score, time_spent: { $gt: timeSpent } }] },
+      { $set: { score, accuracy, time_spent: timeSpent, updated_at: completedAt } });
     }
     const rank = await rankStats(db, testId, user.id, score, timeSpent);
     return json({ result: { attemptId, test: testDto(test, rows.length), answers: cleanAnswers, marked,
