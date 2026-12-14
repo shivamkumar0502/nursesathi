@@ -107,7 +107,7 @@ async function bootstrapAdmin(request,db,env) {
   const authHeader=request.headers.get("Authorization")||"";
   const claims=await verifyToken(authHeader.startsWith("Bearer ")?authHeader.slice(7):"",env.JWT_SECRET);
   if(!claims)return json({error:"Please log in to continue."},401);
-  const raw=String(claims.sub),n=/^\\d+$/.test(raw)?Number(raw):null;
+  const raw=String(claims.sub),n=/^\d+$/.test(raw)?Number(raw):null;
   const filter=n===null?{_id:raw}:{$or:[{_id:n},{id:n},{_id:raw}]};
   const users=db.collection("users"),account=await users.findOne(filter);
   if(!account)return json({error:"Account not found."},401);
