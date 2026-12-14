@@ -54,7 +54,14 @@ export class MongoDBConnection extends DurableObject {
         .connect()
         .then(async () => {
           const db = this.client.db(this.env.MONGODB_DATABASE || "nursesathi");
-          await db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" });
+          await Promise.all([
+            db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" }),
+            db.collection("questions").createIndex({ test_id: 1, q_num: 1, _id: 1 }, { name: "questions_test_order" }),
+            db.collection("attempts").createIndex({ user_id: 1, created_at: -1, _id: -1 }, { name: "attempts_user_recent" }),
+            db.collection("attempts").createIndex({ test_id: 1 }, { name: "attempts_test" }),
+            db.collection("test_best").createIndex({ test_id: 1, user_id: 1 }, { unique: true, name: "test_best_student_unique" }),
+            db.collection("test_best").createIndex({ test_id: 1, score: -1, time_spent: 1 }, { name: "test_best_leaderboard" }),
+          ]);
           return db;
         })
         .catch((error) => {
