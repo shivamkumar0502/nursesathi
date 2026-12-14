@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Upload, FileText, Trash2, ExternalLink } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
-import { post, put, del, uploadPdf, fileUrl, openFile } from '../../lib/api';
+import { post, put, del, uploadPdf, openFile } from '../../lib/api';
 import { Loader, ErrorBox, Empty } from '../../components/ui';
 import { Modal, Field, Toggle, LinesInput, ConfirmButton, PageTitle, Badge, useToast } from '../../components/admin/ui';
 
