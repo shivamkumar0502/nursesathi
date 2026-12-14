@@ -92,7 +92,7 @@ function notificationDto(n) {
     link: n.link || "", linkLabel: n.link_label || "", jobId: n.job_id, createdAt: n.created_at };
 }
 
-const DEFAULT_SITE = {
+export const DEFAULT_SITE = {
   brandName: "NURSE", brandHighlight: "SATHI",
   headerTagline: "NORCET • AIIMS • ESIC • RRB Target", showLiveBadge: true,
   announcement: "", announcementLink: "", heroEmoji: "👩‍⚕️",
