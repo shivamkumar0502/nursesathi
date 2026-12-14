@@ -64,3 +64,32 @@ test("bootstrap rejects a mismatched email and invalid bootstrap secret", async 
   }}),db,env);
   assert.equal(response.status,403);
 });
+
+
+test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
+  const user={_id:2,id:2,email:"admin@example.com",role:"user",is_blocked:false};
+  let promoted=false;
+  const db={collection(name){
+    if(name==="users")return{
+      async findOne(filter){
+        const branches=filter?.$or||[];
+        const matched=branches.some(x=>x._id===2||x.id===2||x._id==="2");
+        return matched?user:null;
+      },
+      async countDocuments(){return promoted?1:0;},
+      async updateOne(filter,update){
+        assert.ok(filter.$or.some(x=>x._id===2));
+        promoted=true;user.role=update.$set.role;return{matchedCount:1};
+      },
+    };
+    if(name==="_admin_bootstrap")return{async insertOne(){}};
+    throw new Error("Unexpected collection: "+name);
+  }};
+  const token=await signToken(user,secret);
+  const env={JWT_SECRET:secret,ADMIN_BOOTSTRAP_EMAIL:"admin@example.com",ADMIN_BOOTSTRAP_SECRET:"bootstrap-secret-at-least-32-characters"};
+  const response=await handleAdminApi(new Request("https://worker.test/api/admin/bootstrap",{method:"POST",headers:{
+    Authorization:"Bearer "+token,"X-Admin-Bootstrap-Secret":env.ADMIN_BOOTSTRAP_SECRET,
+  }}),db,env);
+  assert.equal(response.status,200);
+  assert.equal(user.role,"admin");
+});
