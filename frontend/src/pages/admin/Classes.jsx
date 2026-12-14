@@ -252,7 +252,7 @@ function ClassForm({ initial, onClose, onSaved }) {
             <input
               className="input min-w-[180px] flex-1"
               value={f.pdfUrl}
-              onChange={(e) => setF({ ...f, pdfUrl: e.target.value, pdfName: f.pdfName || 'class-notes.pdf' })}
+              onChange={(e) => setF({ ...f, pdfUrl: e.target.value, pdfPreviewUrl: '', pdfName: f.pdfName || 'class-notes.pdf' })}
               placeholder="Uploaded PDF path or https://..."
             />
             {f.pdfUrl && (
