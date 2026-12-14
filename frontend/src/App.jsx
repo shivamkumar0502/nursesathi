@@ -44,7 +44,7 @@ function UserLayout({ bottomNav = true }) {
         </Suspense>
       </main>
       <Footer />
-      {bottomNav && <BottomNav />
+      {bottomNav && <BottomNav />}
     </div>
   );
 }
