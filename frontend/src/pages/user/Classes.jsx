@@ -103,7 +103,7 @@ function PlayerModal({ cls, onClose }) {
           <div className="min-w-0 flex-1 text-slate-600">{cls.description || 'Watch carefully and revise the attached class notes.'}</div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {cls.pdfUrl && (
-              <button type="button" onClick={() => openFile(cls.pdfUrl, { filename: cls.pdfName || "class-notes.pdf" }).catch((e) => console.error(e))} className="btn-light px-3 py-2 text-xs">
+              <button type="button" onClick={() => openFile(cls.pdfUrl, { filename: cls.pdfName || "class-notes.pdf" }).catch((e) => setFileError(e.message))} className="btn-light px-3 py-2 text-xs">
                 <FileText className="h-3.5 w-3.5 text-rose-600" /> Class PDF
               </button>
             )}
@@ -143,6 +143,7 @@ export default function Classes() {
   const [state, setState] = useState({ items: [], page: 0, hasMore: false, total: 0, subjects: [], hasPremium: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fileError, setFileError] = useState('');
   const ctrl = useRef(null);
   const query = new URLSearchParams({
     view: filter === 'all' ? '' : filter,
@@ -395,7 +396,7 @@ export default function Classes() {
                         </a>
                       )}
                       {c.pdfUrl && (
-                        <button type="button" onClick={() => openFile(c.pdfUrl, { filename: c.pdfName || "class-notes.pdf" }).catch((e) => console.error(e))} className="btn-light px-3 py-2 text-xs">
+                        <button type="button" onClick={() => openFile(c.pdfUrl, { filename: c.pdfName || "class-notes.pdf" }).catch((e) => setFileError(e.message))} className="btn-light px-3 py-2 text-xs">
                           <FileText className="h-3.5 w-3.5 text-rose-600" /> PDF
                         </button>
                       )}
