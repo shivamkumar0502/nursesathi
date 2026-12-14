@@ -74,8 +74,9 @@ async function main() {
       });
 
       const collection = target.collection(name);
-      await collection.insertMany(documents, { ordered: true });
+      // Track before insertMany because ordered inserts can partially succeed.
       createdCollections.push(name);
+      await collection.insertMany(documents, { ordered: true });
       const actual = await collection.countDocuments();
       if (actual !== documents.length) {
         throw new Error(`Count mismatch for ${name}: source=${documents.length}, target=${actual}`);
