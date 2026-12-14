@@ -170,10 +170,12 @@ export async function handleTestApi(request, db, env) {
     if (!canAccess(test, user)) return json({ error: "This is a Premium test. Get Premium to attempt it.", code: "PREMIUM_REQUIRED" }, 403);
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid submission data." }, 400);
     const answers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? body.answers : {};
     const marked = Array.isArray(body.marked) ? body.marked : [];
     const timeInput = body.timeSpentSeconds ?? 0;
     if (!Number.isInteger(timeInput) || timeInput < 0 || timeInput > 86400 || marked.length > 1000
+      || marked.some((value) => typeof value !== "number" && typeof value !== "string")
       || Object.values(answers).some((a) => typeof a !== "string" || a.length > 4)) {
       return json({ error: "Invalid submission data." }, 400);
     }
