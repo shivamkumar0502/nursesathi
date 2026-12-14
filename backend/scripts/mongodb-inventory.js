@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Read-only MongoDB schema inventory.
- * Reports collection names, document counts, index definitions and field names.
- * Never prints document values, credentials, emails, or other record contents.
+ * Read-only MongoDB inventory.
+ * Prints collection names, estimated counts, index definitions and field names.
+ * Never prints document values or personal data.
  */
 require('dotenv').config();
 const { MongoClient } = require('mongodb');
@@ -13,12 +13,6 @@ const databaseName = process.env.MONGODB_DATABASE || 'nursesathi';
 if (!uri) {
   console.error('[inventory] MONGODB_URI is required in backend/.env');
   process.exit(1);
-}
-
-function safeFieldNames(document) {
-  return Object.keys(document || {})
-    .filter((key) => !key.startsWith('__'))
-    .sort();
 }
 
 async function main() {
@@ -33,37 +27,38 @@ async function main() {
     await client.connect();
     const db = client.db(databaseName);
     const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+    const report = [];
+
+    for (const { name } of collections) {
+      const collection = db.collection(name);
+      const [estimatedDocuments, indexes, fieldSample] = await Promise.all([
+        collection.estimatedDocumentCount(),
+        collection.listIndexes().toArray(),
+        collection.aggregate([
+          { $limit: 1 },
+          { $project: { _id: 0, fieldNames: { $map: {
+            input: { $objectToArray: '$$ROOT' }, as: 'entry', in: '$$entry.k'
+          } } } },
+        ], { readPreference: 'secondaryPreferred' }).next(),
+      ]);
+
+      report.push({
+        name,
+        estimatedDocuments,
+        indexes: indexes.map(({ name: indexName, key, unique, sparse }) => ({
+          name: indexName,
+          key,
+          ...(unique ? { unique } : {}),
+          ...(sparse ? { sparse } : {}),
+        })),
+        fieldNames: (fieldSample?.fieldNames || []).sort(),
+      });
+    }
 
     console.log(JSON.stringify({
       database: databaseName,
-      mode: 'read-only inventory; no documents modified',
-      collections: await Promise.all(collections.map(async ({ name }) => {
-        const collection = db.collection(name);
-        const [count, indexes, sample] = await Promise.all([
-          collection.estimatedDocumentCount(),
-          collection.listIndexes().toArray(),
-          collection.findOne({}, {
-            projection: { _id: 1 },
-            readPreference: 'secondaryPreferred',
-          }),
-        ]);
-
-        // Retrieve field names only, never values. Projection is deliberately
-        // limited to _id; field discovery is omitted unless the user opts in
-        // to running a separate local inspection after reviewing the schema.
-        return {
-          name,
-          estimatedDocuments: count,
-          indexes: indexes.map(({ name: indexName, key, unique, sparse }) => ({
-            name: indexName,
-            key,
-            ...(unique ? { unique } : {}),
-            ...(sparse ? { sparse } : {}),
-          })),
-          hasDocuments: Boolean(sample),
-          fieldNames: safeFieldNames(sample),
-        };
-      })),
+      mode: 'read-only; no documents modified',
+      collections: report,
     }, null, 2));
   } finally {
     await client.close();
