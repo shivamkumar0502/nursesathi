@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MongoClient } from "mongodb";
 import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
 import { handleTestApi } from "./test-api.js";
+import { handleContentApi } from "./content-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -253,6 +254,9 @@ export class MongoDBConnection extends DurableObject {
 
       const testApiResponse = await handleTestApi(request, db, this.env);
       if (testApiResponse) return testApiResponse;
+
+      const contentApiResponse = await handleContentApi(request, db, this.env);
+      if (contentApiResponse) return contentApiResponse;
 
       if (request.method === "POST" && path === "/api/auth/register") {
         if (!this.env.JWT_SECRET || this.env.JWT_SECRET.length < 32) {
