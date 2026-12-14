@@ -1,4 +1,6 @@
-import { scrypt } from "scrypt-js";
+import scryptModule from "scrypt-js";
+
+const scrypt = scryptModule.scrypt;
 
 const encoder = new TextEncoder();
 const ITERATIONS = 310_000;
