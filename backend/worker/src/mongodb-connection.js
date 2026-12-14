@@ -16,6 +16,18 @@ function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
 }
 
+function normalizeUser(user) {
+  if (!user) return null;
+  return {
+    ...user,
+    _id: user._id ?? user.id,
+    passwordHash: user.passwordHash ?? user.password_hash,
+    isBlocked: user.isBlocked ?? user.is_blocked,
+    premiumUntil: user.premiumUntil ?? user.premium_until ?? 0,
+    createdAt: user.createdAt ?? user.created_at,
+  };
+}
+
 export class MongoDBConnection extends DurableObject {
   client;
   databasePromise;
@@ -123,11 +135,24 @@ export class MongoDBConnection extends DurableObject {
       return json({ error: "Enter a valid email and password." }, 400);
     }
 
-    const user = await db.collection("users").findOne({ email });
-    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    const rawUser = await db.collection("users").findOne({ email });
+    const user = normalizeUser(rawUser);
+    const storedPassword = rawUser?.passwordHash ?? rawUser?.password_hash;
+    if (!user || !(await verifyPassword(password, storedPassword))) {
       return json({ error: "Wrong email or password." }, 401);
     }
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
+
+    // Upgrade a successfully verified legacy scrypt hash to the Worker PBKDF2 format.
+    // Keep the stable numeric _id and all migrated SQL fields untouched.
+    if (rawUser.password_hash && !rawUser.passwordHash) {
+      const passwordHash = await hashPassword(password);
+      await db.collection("users").updateOne(
+        { _id: rawUser._id },
+        { $set: { passwordHash, updatedAt: new Date() }, $unset: { password_hash: "" } },
+      );
+      user.passwordHash = passwordHash;
+    }
 
     const token = await signToken(user, this.env.JWT_SECRET);
     return json({ token, user: publicUser(user) });
@@ -139,7 +164,12 @@ export class MongoDBConnection extends DurableObject {
     const claims = await verifyToken(token, this.env.JWT_SECRET);
     if (!claims) return json({ error: "Please log in to continue." }, 401);
 
-    const user = await db.collection("users").findOne({ _id: claims.sub });
+    const rawId = claims.sub;
+    const numericId = /^\\d+$/.test(String(rawId)) ? Number(rawId) : null;
+    const rawUser = await db.collection("users").findOne(
+      numericId === null ? { _id: rawId } : { $or: [{ _id: numericId }, { _id: rawId }, { id: numericId }] },
+    );
+    const user = normalizeUser(rawUser);
     if (!user) return json({ error: "Account not found." }, 401);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
     return json({ user: publicUser(user) });
