@@ -303,7 +303,7 @@ export async function handleAdminApi(request,db,env) {
   if(path==="/api/admin/notes" && method==="GET") {
     const rows=await db.collection("notes").find({}).sort({sort_order:1,_id:-1}).toArray();
     return json({notes:await Promise.all(rows.map(async n=>({id:idOf(n),title:n.title,subject:n.subject||"",chapter:n.chapter||"",category:n.category||"clinical",
-      content:n.content||"",keyPoints:parsed(n.key_points,[]),pdfUrl:n.pdf_url||"",pdfPreviewUrl:String(n.pdf_url||"").startsWith("r2://")?await signedR2Url(String(n.pdf_url).slice(5),env,String(auth.user.id)):"",hasPdf:Boolean(n.pdf_url),pdfName:n.pdf_name||"",
+      content:n.content||"",keyPoints:parsed(n.key_points,[]),pdfUrl:n.pdf_url||"",pdfPreviewUrl:String(n.pdf_url||"").startsWith("r2://")?await signedR2Url(String(n.pdf_url).slice(5),env,String(auth.user.id)):(/^https:\\/\\//i.test(String(n.pdf_url||""))?n.pdf_url:""),hasPdf:Boolean(n.pdf_url),pdfName:n.pdf_name||"",
       pdfSize:Number(n.pdf_size||0),isFree:n.is_free===undefined?true:bool(n.is_free),locked:false,lockReason:null,
       isPublished:bool(n.is_published),sortOrder:Number(n.sort_order||0),createdAt:n.created_at}))) });
   }
@@ -337,7 +337,7 @@ export async function handleAdminApi(request,db,env) {
   if(path==="/api/admin/classes" && method==="GET"){
     const rows=await db.collection("classes").find({}).sort({sort_order:1,_id:-1}).toArray();
     return json({classes:await Promise.all(rows.map(async c=>({id:idOf(c),title:c.title,subject:c.subject||"",chapter:c.chapter||"",instructor:c.instructor||"",
-      type:c.type||"recorded",status:c.status||"recorded",videoUrl:c.video_url||"",pdfUrl:c.pdf_url||"",pdfPreviewUrl:String(c.pdf_url||"").startsWith("r2://")?await signedR2Url(String(c.pdf_url).slice(5),env,String(auth.user.id)):"",pdfName:c.pdf_name||"",
+      type:c.type||"recorded",status:c.status||"recorded",videoUrl:c.video_url||"",pdfUrl:c.pdf_url||"",pdfPreviewUrl:String(c.pdf_url||"").startsWith("r2://")?await signedR2Url(String(c.pdf_url).slice(5),env,String(auth.user.id)):(/^https:\\/\\//i.test(String(c.pdf_url||""))?c.pdf_url:""),pdfName:c.pdf_name||"",
       hasPdf:Boolean(c.pdf_url),thumbnailUrl:c.thumbnail_url||"",customThumbnail:c.thumbnail_url||"",locked:false,lockReason:null,
       description:c.description||"",scheduledAt:c.scheduled_at||"",durationMinutes:Number(c.duration_minutes||0),
       isFree:c.is_free===undefined?true:bool(c.is_free),isPublished:bool(c.is_published),sortOrder:Number(c.sort_order||0),createdAt:c.created_at}))) });
