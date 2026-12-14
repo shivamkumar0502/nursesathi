@@ -14,7 +14,7 @@ import {
   Crown,
 } from 'lucide-react';
 import { useApi, useTitle } from '../../lib/hooks';
-import { fileUrl } from '../../lib/api';
+import { fileUrl, openFile } from '../../lib/api';
 import { ErrorBox, Empty, CardSkeleton } from '../../components/ui';
 import { PremiumBadge, PremiumModal } from '../../components/Premium';
 
@@ -268,12 +268,12 @@ export default function Notes() {
                                         )}
                                       </div>
                                       <div className="flex shrink-0 gap-2">
-                                        <a href={pdfHref} target="_blank" rel="noreferrer" className="btn-light px-3 py-1.5 text-xs">
+                                        <button type="button" onClick={() => openFile(n.pdfUrl, { filename: n.pdfName || "notes.pdf" }).catch((e) => setPremiumFor({ error: e.message }))} className="btn-light px-3 py-1.5 text-xs">
                                           <ExternalLink className="h-3.5 w-3.5" /> View
-                                        </a>
-                                        <a href={pdfHref} download={n.pdfName || 'notes.pdf'} className="btn-primary px-3 py-1.5 text-xs">
+                                        </button>
+                                        <button type="button" onClick={() => openFile(n.pdfUrl, { download: true, filename: n.pdfName || "notes.pdf" }).catch((e) => setPremiumFor({ error: e.message }))} className="btn-primary px-3 py-1.5 text-xs">
                                           <Download className="h-3.5 w-3.5" /> Download
-                                        </a>
+                                        </button>
                                       </div>
                                     </div>
                                   )}
