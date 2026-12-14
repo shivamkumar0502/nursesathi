@@ -24,6 +24,8 @@ test("admin PDF upload validates signature and stores privately in R2",async()=>
   const result=await response.json();
   assert.equal(response.status,201);
   assert.match(result.file.url,/^r2:\/\/pdfs\//);
+  assert.match(result.file.previewUrl,/^\/api\/files\/pdfs\//);
+  assert.match(result.file.previewUrl,/uid=1/);
   assert.equal(result.file.size,bytes.length);
   assert.equal(stored.size,1);
 });
