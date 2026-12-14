@@ -119,11 +119,8 @@ export default function Header() {
       )}
       <div className="shell flex items-center justify-between gap-3 py-2.5">
         <Link to="/" className="flex min-w-0 items-center space-x-2.5 transition-transform active:scale-95">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-amber-400 bg-white p-1 shadow-md">
-            <div className="relative flex items-center justify-center">
-              <span className="text-xl">🩺</span>
-              <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1 text-[9px] font-black text-white">RN</span>
-            </div>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400 bg-white shadow-md">
+            <img src="/nursesathi-logo.jpeg" alt="Nurse Sathi logo" className="h-full w-full object-contain" />
           </div>
           <div>
             <div className="flex items-center space-x-1.5">
@@ -140,7 +137,7 @@ export default function Header() {
           </div>
         </Link>
 
-        <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 lg:flex">
           {DESKTOP_NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -159,7 +156,7 @@ export default function Header() {
           <Link
             to="/ranks"
             title="Rank Hub"
-            className="flex h-9 items-center space-x-1 whitespace-nowrap rounded-full border border-nurse-600/60 bg-nurse-800/80 px-2 text-xs font-semibold text-amber-300 active:bg-nurse-700 min-[460px]:px-2.5 md:hidden"
+            className="flex h-9 items-center space-x-1 whitespace-nowrap rounded-full border border-nurse-600/60 bg-nurse-800/80 px-2 text-xs font-semibold text-amber-300 active:bg-nurse-700 min-[460px]:px-2.5 lg:hidden"
           >
             <Award className="h-3.5 w-3.5 text-amber-400" />
             <span className="hidden text-[11px] min-[460px]:inline">Rank Hub</span>
