@@ -35,6 +35,7 @@ CORS_ORIGIN=http://localhost:5173
 
    ```bash
    npx wrangler secret put MONGODB_URI
+   npx wrangler secret put JWT_SECRET
    ```
 
 4. Update `CORS_ORIGIN` in `wrangler.toml` to the exact Hostinger frontend origin.
@@ -44,9 +45,16 @@ CORS_ORIGIN=http://localhost:5173
    npx wrangler deploy
    ```
 
-## Current endpoint
+## Implemented endpoints
 
 - `GET /api/health` — checks MongoDB connectivity and returns 503 if the database is unavailable.
+- `POST /api/auth/register` — validates input, hashes passwords with PBKDF2-SHA-256, enforces unique email, and returns a signed JWT.
+- `POST /api/auth/login` — verifies credentials and blocked-account status.
+- `GET /api/auth/me` — validates the bearer token and returns the current user.
+
+Registration and login require a `JWT_SECRET` of at least 32 characters. Set it as a Worker secret, not a plain-text variable. The current auth throttle is an in-memory per-IP guard inside the Durable Object; configure Cloudflare edge rate limiting/WAF before public production traffic because in-memory counters reset when the object is evicted.
+
+New registrations require passwords of at least 8 characters. This Worker uses a fresh MongoDB user collection and does not import legacy SQL users.
 
 ## Migration policy
 
