@@ -1,3 +1,5 @@
+import { scrypt } from "scrypt-js";
+
 const encoder = new TextEncoder();
 const ITERATIONS = 310_000;
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -29,16 +31,34 @@ export async function hashPassword(password) {
   return `pbkdf2-sha256:${ITERATIONS}:${base64url(salt)}:${base64url(hash)}`;
 }
 
+function constantTimeEqual(actual, expected) {
+  if (actual.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];
+  return diff === 0;
+}
+
+// Legacy Express format: "<hex salt>:<64-byte hex scrypt key>".
+// Node's crypto.scrypt defaults to N=16384, r=8, p=1 and UTF-8 string inputs.
+async function verifyLegacyScrypt(password, stored) {
+  const [saltHex, hashHex, extra] = String(stored || "").split(":");
+  if (extra !== undefined || !/^[a-f0-9]{32}$/i.test(saltHex || "") || !/^[a-f0-9]{128}$/i.test(hashHex || "")) return false;
+  const expected = new Uint8Array(hashHex.match(/.{2}/g).map((byte) => Number.parseInt(byte, 16)));
+  const actual = await scrypt(encoder.encode(password), encoder.encode(saltHex), 16_384, 8, 1, expected.length);
+  return constantTimeEqual(actual, expected);
+}
+
 export async function verifyPassword(password, stored) {
   try {
-    const [algorithm, rounds, saltText, hashText] = String(stored || "").split(":");
+    const value = String(stored || "");
+    if (value.includes(":") && !value.startsWith("pbkdf2-sha256:")) {
+      return verifyLegacyScrypt(password, value);
+    }
+    const [algorithm, rounds, saltText, hashText] = value.split(":");
     if (algorithm !== "pbkdf2-sha256" || Number(rounds) !== ITERATIONS || !saltText || !hashText) return false;
     const expected = decodeBase64url(hashText);
     const actual = await derivePassword(password, decodeBase64url(saltText));
-    if (actual.length !== expected.length) return false;
-    let diff = 0;
-    for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];
-    return diff === 0;
+    return constantTimeEqual(actual, expected);
   } catch {
     return false;
   }
@@ -53,7 +73,7 @@ export async function signToken(user, secret) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = base64url(encoder.encode(JSON.stringify({
-    sub: user._id,
+    sub: user._id ?? user.id,
     role: user.role,
     iat: now,
     exp: now + TOKEN_TTL_SECONDS,
@@ -70,13 +90,13 @@ export async function verifyToken(token, secret) {
     const [header, payload, signature] = parts;
     const decodedHeader = JSON.parse(new TextDecoder().decode(decodeBase64url(header)));
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64url(payload)));
-    if (decodedHeader.alg !== "HS256" || !claims.sub || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    if (decodedHeader.alg !== "HS256" || !(claims.sub ?? claims.id) || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return null;
     const expected = await sign(`${header}.${payload}`, secret);
     const actual = decodeBase64url(signature);
     if (actual.length !== expected.length) return null;
     let diff = 0;
     for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];
-    return diff === 0 ? claims : null;
+    return diff === 0 ? { ...claims, sub: claims.sub ?? claims.id } : null;
   } catch {
     return null;
   }
@@ -84,14 +104,14 @@ export async function verifyToken(token, secret) {
 
 export function publicUser(user) {
   return {
-    id: user._id,
+    id: user._id ?? user.id,
     name: user.name,
     email: user.email,
     phone: user.phone || "",
     state: user.state || "",
     role: user.role || "user",
-    isBlocked: Boolean(user.isBlocked),
-    premiumUntil: Number(user.premiumUntil || 0),
-    createdAt: user.createdAt,
+    isBlocked: Boolean(user.isBlocked ?? user.is_blocked),
+    premiumUntil: Number(user.premiumUntil ?? user.premium_until ?? 0),
+    createdAt: user.createdAt ?? user.created_at,
   };
 }
