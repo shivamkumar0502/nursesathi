@@ -1,7 +1,7 @@
 import { MongoDBConnection } from "./mongodb-connection.js";
 
 const API_PREFIX = "/api";
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = 27 * 1024 * 1024;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
