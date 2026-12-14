@@ -33,7 +33,6 @@ async function noteDto(n, user, env) {
     id: idOf(n), title: n.title, subject: n.subject || "", chapter: n.chapter || "",
     category: n.category, content: canAccess ? n.content || "" : "",
     keyPoints: canAccess ? parsed(n.key_points, []) : [],
-    // Private managed files are deliberately not exposed until the Worker R2 signer is configured.
     pdfUrl: canAccess ? (String(n.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(n.pdf_url).slice(5), env, user?.id ?? "public") : (/^https:\\/\\//i.test(String(n.pdf_url||"")) ? n.pdf_url : "")) : "", hasPdf: Boolean(n.pdf_url), pdfName: n.pdf_name || "",
     pdfSize: Number(n.pdf_size || 0), isFree: free, locked: !canAccess,
     lockReason: canAccess ? null : (user ? "premium" : "login"),
