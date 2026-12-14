@@ -77,6 +77,53 @@ async function rankStats(db, testId, userId, score, timeSpent) {
 export async function handleTestApi(request, db, env) {
   const url = new URL(request.url), path = url.pathname;
   const method = request.method;
+
+  if (path === "/api/me/attempts" && method === "GET") {
+    const user = await authUser(request, db, env.JWT_SECRET);
+    if (!user) return json({ error: "Please log in to continue." }, 401);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "20", 10) || 20));
+    const page = Math.max(1, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1);
+    const filter = { user_id: user.id };
+    const attempts = db.collection("attempts");
+    const [rows, total, summary] = await Promise.all([
+      attempts.find(filter).sort({ created_at: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+      attempts.countDocuments(filter),
+      attempts.aggregate([{ $match: filter }, { $group: { _id: null, avgAccuracy: { $avg: "$accuracy" },
+        totalCorrect: { $sum: "$correct" }, totalIncorrect: { $sum: "$incorrect" } } }]).next(),
+    ]);
+    const tests = await db.collection("tests").find({ _id: { $in: rows.map((a) => a.test_id) } },
+      { projection: { _id: 1, id: 1, title: 1, exam_type: 1 } }).toArray();
+    const testMap = new Map(tests.map((t) => [String(idOf(t)), t]));
+    return json({ page, attempts: rows.map((a) => {
+      const t = testMap.get(String(a.test_id)) || {};
+      return { id: idOf(a), testId: a.test_id, testTitle: t.title || "", examType: t.exam_type || "",
+        score: Number(a.score), accuracy: a.accuracy, correct: a.correct, incorrect: a.incorrect,
+        unattempted: a.unattempted, total: a.total, timeSpent: a.time_spent, createdAt: a.created_at };
+    }), summary: { totalAttempts: total, avgAccuracy: Math.round(Number(summary?.avgAccuracy || 0)),
+      totalCorrect: Number(summary?.totalCorrect || 0), totalIncorrect: Number(summary?.totalIncorrect || 0) } });
+  }
+
+  const attemptMatch = path.match(/^\/api\/attempts\/([^/]+)$/);
+  if (attemptMatch && method === "GET") {
+    const user = await authUser(request, db, env.JWT_SECRET);
+    if (!user) return json({ error: "Please log in to continue." }, 401);
+    const attemptId = decodeURIComponent(attemptMatch[1]);
+    const attempt = await db.collection("attempts").findOne(idFilter(attemptId));
+    if (!attempt || (String(attempt.user_id) !== String(user.id) && user.role !== "admin")) {
+      return json({ error: "Result not found." }, 404);
+    }
+    const test = await findTest(db, attempt.test_id);
+    if (!test) return json({ error: "Result not found." }, 404);
+    const questions = await db.collection("questions").find({ test_id: attempt.test_id })
+      .sort({ q_num: 1, _id: 1 }).toArray();
+    const rank = await rankStats(db, attempt.test_id, attempt.user_id, Number(attempt.score), Number(attempt.time_spent || 0));
+    return json({ result: { attemptId: idOf(attempt), test: testDto(test, questions.length),
+      answers: parsed(attempt.answers, {}), marked: parsed(attempt.marked, []),
+      correctCount: attempt.correct, incorrectCount: attempt.incorrect, unattemptedCount: attempt.unattempted,
+      totalMarks: attempt.total, score: Number(attempt.score), accuracy: attempt.accuracy,
+      rankStats: rank, timeSpentSeconds: attempt.time_spent, completedAt: attempt.created_at },
+      questions: questions.map((q) => questionDto(q, true)) });
+  }
   if (path === "/api/tests" && method === "GET") {
     const docs = await db.collection("tests").find({ is_published: { $in: [true, 1, "1"] } })
       .sort({ sort_order: 1, _id: -1 }).toArray();
