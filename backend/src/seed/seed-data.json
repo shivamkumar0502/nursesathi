@@ -1,0 +1,370 @@
+{
+  "questions": [
+    {
+      "id": 1,
+      "qNum": 1,
+      "exam": "PGI Chandigarh NO Exam • 18 Nov 2026 • Memory Based • Q1",
+      "subject": "Pharmacology",
+      "topic": "Routes of Drug Administration",
+      "level": "Hard",
+      "question": "Which of the following drugs should NOT be administered through the intra-arterial route?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Thiopental sodium"
+        },
+        {
+          "id": "B",
+          "text": "Regional chemotherapeutic drugs"
+        },
+        {
+          "id": "C",
+          "text": "Iodinated contrast media for angiography"
+        },
+        {
+          "id": "D",
+          "text": "Thrombolytic drugs for catheter directed thrombolysis"
+        }
+      ],
+      "correctAnswer": "A",
+      "explanation": [
+        "Thiopental sodium is a highly alkaline (pH about 10.5 to 11) ultra short acting barbiturate; accidental intra-arterial injection is a recognised anaesthetic disaster.",
+        "In the artery the drug precipitates into crystals that lodge in arterioles and release noradrenaline, causing intense vasospasm, endothelial damage and thrombosis.",
+        "Patient complains of severe burning pain distal to the site, with blanching, cyanosis and later gangrene of the limb or digits.",
+        "It must be given only intravenously as a 2.5% solution; intra-arterial use is absolutely contraindicated."
+      ],
+      "whyOtherOptionsWrong": [
+        {
+          "option": "B",
+          "title": "Regional chemotherapeutic drugs",
+          "text": "Regional chemotherapy (hepatic arterial infusion, transarterial chemoembolisation) is deliberately given intra-arterially to deliver a high local dose to the tumour."
+        },
+        {
+          "option": "C",
+          "title": "Iodinated contrast media for angiography",
+          "text": "Contrast media are routinely injected into arteries during angiography and angioplasty to outline the arterial tree."
+        },
+        {
+          "option": "D",
+          "title": "Thrombolytic drugs for catheter directed thrombolysis",
+          "text": "Catheter directed thrombolysis delivers alteplase or urokinase directly into the clot through an arterial catheter in limb ischaemia or stroke."
+        }
+      ],
+      "priorityNursingTip": "If a patient complains of sudden burning pain down the arm during injection of an irritant drug, stop at once, leave the cannula in place and inform the anaesthetist, because the cannula is needed to give heparin and vasodilators.",
+      "examTip": "Drugs dangerous by the intra-arterial route: thiopental, promethazine, diazepam and phenytoin; drugs deliberately given intra-arterially: chemotherapy, contrast, thrombolytics and vasodilators for vasospasm.",
+      "highYieldKeyPoints": [
+        "Thiopental is an ultra short acting barbiturate used for induction at 3 to 5 mg/kg IV",
+        "Action is terminated by redistribution from brain to muscle and fat, not by metabolism",
+        "Supplied as a yellow powder reconstituted to a 2.5% solution; strongly alkaline and irritant",
+        "Extravasation causes tissue necrosis; intra-arterial injection causes vasospasm, thrombosis and gangrene",
+        "Management of intra-arterial injection: leave the needle in the artery, inject heparin, papaverine or lignocaine through it, and consider stellate ganglion or brachial plexus block",
+        "Absolutely contraindicated in acute intermittent porphyria because barbiturates induce ALA synthase",
+        "Thiopental is a potent respiratory depressant and causes hypotension",
+        "Ketamine is preferred in shocked patients; propofol has largely replaced thiopental for routine induction",
+        "Promethazine intra-arterial injection can also cause gangrene, so it is diluted and given deep IM or slow IV"
+      ]
+    },
+    {
+      "id": 2,
+      "qNum": 2,
+      "exam": "PGI Chandigarh NO Exam • 18 Nov 2026 • Memory Based • Q2",
+      "subject": "Nursing Management",
+      "topic": "Organ Donation and Transplant Network",
+      "level": "Moderate",
+      "question": "The Regional Organ and Tissue Transplant Organisation (ROTTO) for the Northern Region of India is located at:",
+      "options": [
+        {
+          "id": "A",
+          "text": "AIIMS Bathinda"
+        },
+        {
+          "id": "B",
+          "text": "AIIMS Jammu"
+        },
+        {
+          "id": "C",
+          "text": "Government Medical College, Jammu"
+        },
+        {
+          "id": "D",
+          "text": "PGIMER, Chandigarh"
+        }
+      ],
+      "correctAnswer": "D",
+      "explanation": [
+        "ROTTO North is housed at the Postgraduate Institute of Medical Education and Research (PGIMER), Chandigarh.",
+        "It coordinates organ procurement, allocation and distribution for the northern states and links State Organ and Tissue Transplant Organisations (SOTTOs) with NOTTO.",
+        "It maintains the regional waiting list and donor registry and runs awareness and training on brain stem death certification.",
+        "PGIMER ROTTO has repeatedly been recognised by NOTTO as one of the best performing regional centres in deceased organ donation."
+      ],
+      "whyOtherOptionsWrong": [
+        {
+          "option": "A",
+          "title": "AIIMS Bathinda",
+          "text": "AIIMS Bathinda is a newer AIIMS in Punjab; it does not host the regional organ and tissue transplant organisation."
+        },
+        {
+          "option": "B",
+          "title": "AIIMS Jammu",
+          "text": "AIIMS Jammu is a new tertiary institute; it does not host the ROTTO."
+        },
+        {
+          "option": "C",
+          "title": "Government Medical College, Jammu",
+          "text": "Government Medical College, Jammu is a state medical college and does not function as the regional organ network hub."
+        }
+      ],
+      "priorityNursingTip": "The nurse in ICU plays a key role in early identification of potential brain dead donors and in informing the hospital transplant coordinator immediately.",
+      "examTip": "NOTTO is at Safdarjung Hospital, New Delhi; the five ROTTOs are North (PGIMER Chandigarh), West (KEM Mumbai), South (Omandurar Chennai), East (IPGMER Kolkata), North East (GMCH Guwahati).",
+      "highYieldKeyPoints": [
+        "India has a three tier network: NOTTO (national), ROTTO (regional) and SOTTO (state) under the National Organ Transplant Programme",
+        "Legal basis: Transplantation of Human Organs Act 1994, amended in 2011 with Rules 2014",
+        "Brain stem death is certified by a board of four doctors, tests done twice at an interval of at least 6 hours",
+        "The upper age limit of 65 years for registering deceased donor organ recipients was removed in 2023",
+        "Indian Organ Donation Day is observed on 3 August (shifted from 27 November in 2023)",
+        "Organs from a deceased donor: kidneys, liver, heart, lungs, pancreas, intestine; tissues: cornea, skin, bone, heart valves",
+        "One deceased donor can save up to 8 lives",
+        "One Nation One Policy (2023) removed the domicile requirement for registering as a recipient",
+        "Cornea should be retrieved within 6 hours of death"
+      ]
+    },
+    {
+      "id": 3,
+      "qNum": 3,
+      "exam": "PGI Chandigarh NO Exam • 18 Nov 2026 • Memory Based • Q3",
+      "subject": "Medical Surgical Nursing",
+      "topic": "Chemotherapy Administration",
+      "level": "Moderate",
+      "question": "During infusion of a vesicant chemotherapy drug, a patient complains of burning, swelling and pain at the IV site. What is the nurse's immediate action?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Continue the infusion and observe the site closely"
+        },
+        {
+          "id": "B",
+          "text": "Stop the infusion and aspirate residual drug through the existing cannula"
+        },
+        {
+          "id": "C",
+          "text": "Flush the cannula with normal saline to dilute the drug"
+        },
+        {
+          "id": "D",
+          "text": "Apply a firm pressure dressing over the swollen site and elevate the limb"
+        }
+      ],
+      "correctAnswer": "B",
+      "explanation": [
+        "Burning, swelling and pain at the site during a vesicant infusion indicate extravasation, an oncological emergency that can cause severe tissue necrosis and ulceration.",
+        "The first step is to stop the infusion immediately and disconnect the tubing while leaving the cannula in place.",
+        "Then aspirate as much residual drug as possible through the cannula to reduce the amount of vesicant in the tissue, after which the cannula is removed.",
+        "Then mark the area, elevate the limb, apply cold or warm compress as per drug protocol, give the specific antidote and inform the oncologist."
+      ],
+      "whyOtherOptionsWrong": [
+        {
+          "option": "A",
+          "title": "Continue the infusion and observe the site closely",
+          "text": "Continuing the infusion pushes more vesicant into the subcutaneous tissue and worsens necrosis."
+        },
+        {
+          "option": "C",
+          "title": "Flush the cannula with normal saline to dilute the drug",
+          "text": "Flushing with saline forces the drug deeper into the tissue; flushing is strictly avoided after extravasation."
+        },
+        {
+          "option": "D",
+          "title": "Apply a firm pressure dressing over the swollen site and elevate the limb",
+          "text": "Pressure over the site spreads the toxic drug into surrounding tissue; elevation is correct but pressure is contraindicated."
+        }
+      ],
+      "priorityNursingTip": "Before every vesicant dose, check blood return, use a large vein of the forearm, avoid the hand and joint areas, and stay with the patient during IV push.",
+      "examTip": "Cold compress for most vesicants including anthracyclines (Doxorubicin); Warm compress for vinca alkaloids (Vincristine) and etoposide to disperse the drug.",
+      "highYieldKeyPoints": [
+        "Vesicant drugs: doxorubicin, daunorubicin, vincristine, vinblastine, mechlorethamine, dactinomycin, mitomycin",
+        "Irritants cause pain and inflammation without necrosis, e.g. carboplatin, etoposide",
+        "Early signs: burning, stinging, swelling, blanching, absent blood return, slowed infusion",
+        "Antidote for anthracyclines: dexrazoxane IV within 6 hours or topical DMSO",
+        "Antidote for vinca alkaloids: hyaluronidase subcutaneous around the site with warm compress",
+        "Antidote for mechlorethamine: sodium thiosulfate",
+        "Do not apply pressure and do not flush the line",
+        "Mark the margins, photograph the site and document time, drug, volume and actions",
+        "A central venous access device (CVAD / Chemoport) is preferred for continuous vesicant infusion"
+      ]
+    },
+    {
+      "id": 4,
+      "qNum": 4,
+      "exam": "PGI Chandigarh NO Exam • 18 Nov 2026 • Memory Based • Q4",
+      "subject": "Pharmacology",
+      "topic": "Thyroid Hormone Therapy",
+      "level": "Easy",
+      "question": "A nurse is teaching a patient newly started on levothyroxine. Which instruction is most appropriate?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Take it immediately after breakfast"
+        },
+        {
+          "id": "B",
+          "text": "Take it on an empty stomach 30 to 60 minutes before breakfast"
+        },
+        {
+          "id": "C",
+          "text": "Take it with a glass of milk at bedtime"
+        },
+        {
+          "id": "D",
+          "text": "Take it only on the days when symptoms of hypothyroidism are present"
+        }
+      ],
+      "correctAnswer": "B",
+      "explanation": [
+        "Levothyroxine absorption is reduced by food, so it is taken on an empty stomach with water, 30 to 60 minutes before breakfast.",
+        "Taking it at the same time every day keeps blood levels stable throughout the day.",
+        "Calcium, iron, antacids, soy and fibre bind the drug, so they must be separated by at least 4 hours.",
+        "It is lifelong replacement therapy and dose is adjusted by TSH every 6 to 8 weeks initially."
+      ],
+      "whyOtherOptionsWrong": [
+        {
+          "option": "A",
+          "title": "Take it immediately after breakfast",
+          "text": "Food in the stomach reduces absorption and causes erratic TSH levels."
+        },
+        {
+          "option": "C",
+          "title": "Take it with a glass of milk at bedtime",
+          "text": "Calcium in milk binds levothyroxine; bedtime dosing is allowed only 3 to 4 hours after the last meal with plain water."
+        },
+        {
+          "option": "D",
+          "title": "Take it only on the days when symptoms of hypothyroidism are present",
+          "text": "It is a daily replacement drug; stopping when symptoms improve causes rapid relapse of hypothyroidism."
+        }
+      ],
+      "priorityNursingTip": "Teach the patient to report palpitations, tachycardia, chest pain, tremor, heat intolerance and unexplained weight loss, which indicate overdose / hyperthyroidism.",
+      "examTip": "In elderly and cardiac patients start low (12.5 to 25 mcg/day) and increase slowly to avoid angina and arrhythmia.",
+      "highYieldKeyPoints": [
+        "Levothyroxine is synthetic T4, the drug of choice for hypothyroidism",
+        "Half life of T4 is about 7 days, so a missed dose can be taken later the same day",
+        "Full therapeutic effect appears after 6 to 8 weeks; TSH is the monitoring test",
+        "Usual full replacement dose about 1.6 mcg/kg/day",
+        "Requirement rises by 25 to 50% in pregnancy; increase dose as soon as pregnancy is confirmed",
+        "It has a narrow therapeutic index; avoid frequent brand changes",
+        "PPIs, calcium, iron, sucralfate, cholestyramine reduce absorption",
+        "Levothyroxine increases the effect of warfarin and may increase insulin requirement in diabetic patients",
+        "Not to be used for weight reduction",
+        "Congenital hypothyroidism: start therapy within 2 weeks of birth, tablet crushed in breast milk or water, never with soy formula"
+      ]
+    },
+    {
+      "id": 5,
+      "qNum": 5,
+      "exam": "AIIMS NORCET 7 • Memory Based 2026 • Q5",
+      "subject": "Obstetric & Gynecological Nursing",
+      "topic": "Labor and Delivery Complications",
+      "level": "Hard",
+      "question": "A primigravida at 39 weeks of gestation is in active labor. The nurse notes sudden fetal heart rate deceleration to 80 bpm that does not resolve with contractions. On sterile vaginal examination, the nurse palpates a pulsating loop in the vagina. What is the priority nursing action?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Place the patient in Trendelenburg or knee-chest position and elevate the presenting part off the cord"
+        },
+        {
+          "id": "B",
+          "text": "Attempt to push the cord gently back into the uterine cavity"
+        },
+        {
+          "id": "C",
+          "text": "Administer IV oxytocin bolus to accelerate delivery"
+        },
+        {
+          "id": "D",
+          "text": "Cover the cord with dry sterile gauze and prepare for forceps delivery"
+        }
+      ],
+      "correctAnswer": "A",
+      "explanation": [
+        "Umbilical cord prolapse is an acute obstetric emergency where the cord lies beside or below the presenting part, risking severe fetal asphyxia from compression.",
+        "The primary goal is relieving mechanical compression on the cord immediately. The nurse maintains sterile gloved fingers in the vagina, pushing the fetal presenting part upward away from the cord until emergency cesarean section is performed.",
+        "The mother should be placed in Trendelenburg, exaggerated Sims', or knee-chest position to allow gravity to shift the fetus away from the pelvic inlet.",
+        "Never attempt to push the cord back into the uterus as this induces severe vasospasm of umbilical vessels."
+      ],
+      "whyOtherOptionsWrong": [
+        {
+          "option": "B",
+          "title": "Attempt to push the cord gently back into the uterine cavity",
+          "text": "Handling or attempting replacement causes reflex vasospasm and total cessation of fetal blood flow."
+        },
+        {
+          "option": "C",
+          "title": "Administer IV oxytocin bolus to accelerate delivery",
+          "text": "Oxytocin increases uterine hyperstimulation, worsening cord compression and fetal hypoxia."
+        },
+        {
+          "option": "D",
+          "title": "Cover the cord with dry sterile gauze and prepare for forceps delivery",
+          "text": "Cord must be kept warm and moist with warm sterile normal saline-soaked gauze, never dry gauze which causes drying and vasoconstriction."
+        }
+      ],
+      "priorityNursingTip": "Do not remove your examining hand from the vagina. Keep holding the fetal presenting part off the cord until the obstetrician delivers the infant via C-section.",
+      "examTip": "Risk factors for cord prolapse: Unengaged presenting part, Artificial Rupture of Membranes (ARM), polyhydramnios, breech presentation, multiple gestation, preterm labor.",
+      "highYieldKeyPoints": [
+        "Cord prolapse incidence is highest in footling breech and transverse lie",
+        "Immediate interventions: Call for emergency help / Code Pink, relieve pressure manually, position knee-chest / Trendelenburg",
+        "Administer high-flow 10 L/min oxygen via non-rebreather mask to the mother",
+        "Warm saline-soaked sterile towels over external cord segment prevent cooling and spasm",
+        "Tocolytic agents (terbutaline 0.25 mg SC) may be administered to reduce contractions"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "norcet-target-mock-1",
+      "title": "AIIMS NORCET 2026 - All India Grand Mock 01",
+      "examType": "AIIMS NORCET",
+      "durationMinutes": 15,
+      "totalQuestions": 5,
+      "totalMarks": 5,
+      "negativeMarking": 0.33,
+      "attemptsCount": 2450,
+      "tags": [
+        "High-Yield",
+        "AIIMS Pattern",
+        "Recent Memory Based"
+      ],
+      "difficulty": "Moderate - Hard"
+    },
+    {
+      "id": "pgi-chandigarh-no-mock",
+      "title": "PGI Chandigarh Nursing Officer Official Memory Test",
+      "examType": "PGI Chandigarh",
+      "durationMinutes": 20,
+      "totalQuestions": 5,
+      "totalMarks": 5,
+      "negativeMarking": 0.25,
+      "attemptsCount": 1820,
+      "tags": [
+        "Memory Based 18 Nov",
+        "Clinical Scenarios"
+      ],
+      "difficulty": "Moderate"
+    },
+    {
+      "id": "esic-dsssb-staff-nurse",
+      "title": "ESIC & DSSSB Special Nursing Officer Practice Series",
+      "examType": "ESIC / DSSSB",
+      "durationMinutes": 15,
+      "totalQuestions": 5,
+      "totalMarks": 5,
+      "negativeMarking": 0.25,
+      "attemptsCount": 3100,
+      "tags": [
+        "Pharmacology",
+        "Management",
+        "CHN"
+      ],
+      "difficulty": "Easy - Moderate"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# Runs everything with one command:  docker compose up -d --build
+# Then open http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nursesathi
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: nursesathi
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      REDIS_URL: redis://redis:6379
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      DATABASE_URL: postgres://nursesathi:change-me@db:5432/nursesathi
+      JWT_SECRET: change-this-to-a-long-random-string
+      ADMIN_EMAIL: admin@nursesathi.in
+      ADMIN_PASSWORD: Admin@12345
+      CORS_ORIGIN: http://localhost:8080
+      WEB_CONCURRENCY: 0
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  dbdata:

@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                 */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* stop pull-to-refresh fighting with in-app scrolling */
+    overscroll-behavior-y: none;
+  }
+  body {
+    @apply bg-slate-100 font-sans text-slate-800 antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* no 300 ms tap delay, no double-tap zoom on buttons */
+  }
+  /* Clear keyboard focus ring, but not on mouse/touch clicks */
+  :focus-visible {
+    @apply outline-none ring-2 ring-nurse-500 ring-offset-2;
+  }
+  button,
+  [role='button'],
+  a {
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Respect "reduce motion" in phone settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin scrollbars on desktop/tablet with a mouse */
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Layout                                                               */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Same width for header, pages and tab bar: phone → tablet → laptop */
+  .shell {
+    @apply mx-auto w-full max-w-md px-4 md:max-w-3xl md:px-6 lg:max-w-5xl;
+  }
+  /* A normal student page. Leaves room for the bottom tab bar on phones. */
+  .page {
+    @apply shell space-y-4 pt-3 md:space-y-6 md:pt-6;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 768px) {
+    .page {
+      padding-bottom: 3rem;
+    }
+  }
+  /* Reading pages (results, solutions, forms) stay narrower on big screens */
+  .page-narrow {
+    @apply page md:max-w-2xl lg:max-w-2xl;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  /* Section heading used on student pages */
+  .section-title {
+    @apply flex items-center gap-1.5 text-sm font-black uppercase tracking-wider text-slate-800;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Controls                                                          */
+  /* ---------------------------------------------------------------- */
+  /* 16px text on phones stops iPhone Safari from zooming into inputs */
+  .input {
+    @apply rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-800 placeholder-slate-400 transition focus:border-nurse-500 focus:outline-none focus:ring-2 focus:ring-nurse-500/20 sm:py-2 sm:text-sm;
+  }
+  .label {
+    @apply mb-1 block text-xs font-bold text-slate-600;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px];
+  }
+  .btn-primary {
+    @apply btn bg-nurse-600 text-white shadow-md shadow-nurse-600/20 hover:bg-nurse-700;
+  }
+  .btn-light {
+    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+  .btn-danger {
+    @apply btn bg-rose-600 text-white hover:bg-rose-700;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+  }
+  .chip {
+    @apply min-h-[36px] shrink-0 rounded-full border px-3.5 py-1.5 transition-colors;
+  }
+  .chip-on {
+    @apply border-nurse-800 bg-nurse-800 text-white shadow-sm;
+  }
+  .chip-off {
+    @apply border-slate-200 bg-white text-slate-600 hover:bg-slate-50;
+  }
+  .seg {
+    @apply min-h-[40px] flex-1 rounded-xl border py-2 text-center transition-colors;
+  }
+
+  /* Loading placeholder */
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-slate-200/80;
+  }
+}
+
+/* An input with a width class (w-1/3, w-auto…) keeps that width */
+.input:not([class*=' w-']) {
+  width: 100%;
+}
+
+/* Bottom sheet slide-in for phone dialogs */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.animate-sheet {
+  animation: sheet-up 0.2s ease-out;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade {
+  animation: fade-in 0.15s ease-out;
+}
