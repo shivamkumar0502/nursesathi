@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import Footer from './components/Footer';
 import { Loader, OfflineBanner, ErrorBoundary } from './components/ui';
 import { RequireAuth } from './components/RequireAuth';
 import Home from './pages/user/Home';
@@ -42,7 +43,8 @@ function UserLayout({ bottomNav = true }) {
           <Outlet />
         </Suspense>
       </main>
-      {bottomNav && <BottomNav />}
+      <Footer />
+      {bottomNav && <BottomNav />
     </div>
   );
 }
