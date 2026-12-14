@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { MongoClient } from "mongodb";
 import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
+import { handleTestApi } from "./test-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -92,7 +93,7 @@ export class MongoDBConnection extends DurableObject {
 
     if (name.length < 2 || name.length > 120) return json({ error: "Name must be between 2 and 120 characters." }, 400);
     if (!isValidEmail(email) || email.length > 190) return json({ error: "Enter a valid email address." }, 400);
-    if (password.length < 6 || password.length > 100) return json({ error: "Password must be between 8 and 100 characters." }, 400);
+    if (password.length < 6 || password.length > 100) return json({ error: "Password must be between 6 and 100 characters." }, 400);
     if (phone.length > 20 || state.length > 60) return json({ error: "Phone or state is too long." }, 400);
 
     const users = db.collection("users");
@@ -242,6 +243,9 @@ export class MongoDBConnection extends DurableObject {
         await db.command({ ping: 1 });
         return json({ ok: true, service: "nursesathi-api", database: "connected", timestamp: new Date().toISOString() });
       }
+
+      const testApiResponse = await handleTestApi(request, db, this.env);
+      if (testApiResponse) return testApiResponse;
 
       if (request.method === "POST" && path === "/api/auth/register") {
         if (!this.env.JWT_SECRET || this.env.JWT_SECRET.length < 32) {
