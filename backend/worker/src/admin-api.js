@@ -105,13 +105,15 @@ export async function handleAdminApi(request,db,env) {
   if(path==="/api/admin/stats" && method==="GET") {
     const names=["users","tests","questions","attempts","notes","classes","jobs","notifications"];
     const counts=await Promise.all(names.map(async n=>[n,await db.collection(n).countDocuments({})]));
-    const week=new Date(Date.now()-7*864e5);
-    const [newUsersThisWeek,attemptsThisWeek,recentUsers,recentAttempts]=await Promise.all([
-      db.collection("users").countDocuments({created_at:{$gte:week}}),
-      db.collection("attempts").countDocuments({created_at:{$gte:week}}),
+    const week=Date.now()-7*864e5;
+    const [allUsers,allAttempts,recentUsers,recentAttempts]=await Promise.all([
+      db.collection("users").find({}).toArray(), db.collection("attempts").find({}).toArray(),
       db.collection("users").find({}).sort({_id:-1}).limit(5).toArray(),
       db.collection("attempts").find({}).sort({_id:-1}).limit(8).toArray(),
     ]);
+    const isRecent=(value)=>{const time=value instanceof Date?value.getTime():Date.parse(String(value||"").replace(" ","T")+"Z");return Number.isFinite(time)&&time>=week;};
+    const newUsersThisWeek=allUsers.filter(u=>isRecent(u.created_at??u.createdAt)).length;
+    const attemptsThisWeek=allAttempts.filter(a=>isRecent(a.created_at??a.createdAt)).length;
     const recent=[];
     for(const a of recentAttempts){
       const [u,t]=await Promise.all([db.collection("users").findOne(idFilter(a.user_id)),db.collection("tests").findOne(idFilter(a.test_id))]);
