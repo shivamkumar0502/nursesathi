@@ -23,7 +23,7 @@ async function upload(request,db,env){
   else{const detected=imageType(bytes);if(!detected)return json({error:"Image must be a JPG, PNG or WebP file."},400);[extension,type]=detected;}
   const filename=safeName(url.searchParams.get("filename"),extension),key=`${kind==="pdf"?"pdfs":"images"}/${Date.now().toString(36)}-${crypto.randomUUID()}-${filename}`;
   await bucket.put(key,bytes,{httpMetadata:{contentType:type,contentDisposition:kind==="pdf"?"inline":"inline",cacheControl:kind==="pdf"?"private, no-store":"public, max-age=31536000, immutable"},customMetadata:{kind,originalName:filename}});
-  const file={url:kind==="pdf"?`r2://${key}`:`/api/files/${key}`,previewUrl:kind==="pdf"?await signedUrl(key,env,String((await admin(request,db,env)).id??(await admin(request,db,env))._id)):undefined,name:filename,size:bytes.length};
+  const file={url:kind==="pdf"?`r2://${key}`:`/api/files/${key}`,previewUrl:kind==="pdf"?await signedUrl(key,env,String(adminUser.id??adminUser._id)):undefined,name:filename,size:bytes.length};
   return json({file},201);
 }
 async function serveFile(request,db,env){
