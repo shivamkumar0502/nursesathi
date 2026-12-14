@@ -93,9 +93,47 @@ async function findTest(db,id) {
 }
 async function readBody(request) { try { return await request.json(); } catch { return null; } }
 
+async function bootstrapAdmin(request,db,env) {
+  const secret=env.ADMIN_BOOTSTRAP_SECRET;
+  const expectedEmail=String(env.ADMIN_BOOTSTRAP_EMAIL||"").trim().toLowerCase();
+  if(!secret||secret.length<32||!expectedEmail.includes("@"))
+    return json({error:"Admin bootstrap is not configured."},503);
+  const supplied=request.headers.get("X-Admin-Bootstrap-Secret")||"";
+  const a=new TextEncoder().encode(supplied),b=new TextEncoder().encode(secret);
+  let diff=a.length^b.length;
+  for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]||0)^(b[i]||0);
+  if(diff!==0)return json({error:"Invalid bootstrap credentials."},403);
+
+  const authHeader=request.headers.get("Authorization")||"";
+  const claims=await verifyToken(authHeader.startsWith("Bearer ")?authHeader.slice(7):"",env.JWT_SECRET);
+  if(!claims)return json({error:"Please log in to continue."},401);
+  const raw=String(claims.sub),n=/^\\d+$/.test(raw)?Number(raw):null;
+  const filter=n===null?{_id:raw}:{$or:[{_id:n},{id:n},{_id:raw}]};
+  const users=db.collection("users"),account=await users.findOne(filter);
+  if(!account)return json({error:"Account not found."},401);
+  if(bool(account.is_blocked??account.isBlocked))return json({error:"Your account is blocked. Contact the admin."},403);
+  if(String(account.email||"").trim().toLowerCase()!==expectedEmail)
+    return json({error:"This account is not authorized for admin bootstrap."},403);
+  if(await users.countDocuments({role:"admin"}))return json({error:"An admin account already exists; bootstrap is permanently closed."},409);
+
+  const locks=db.collection("_admin_bootstrap");
+  try {
+    await locks.insertOne({_id:"initial-admin",email:expectedEmail,created_at:new Date()});
+  } catch(error) {
+    if(error?.code===11000)return json({error:"Admin bootstrap has already been used."},409);
+    throw error;
+  }
+  if(await users.countDocuments({role:"admin"}))return json({error:"An admin account already exists; bootstrap is permanently closed."},409);
+  const result=await users.updateOne({...filter,role:{$ne:"admin"}},{$set:{role:"admin",updated_at:new Date()}});
+  if(!result.matchedCount)return json({error:"Account could not be promoted. Contact support."},409);
+  const updated=await users.findOne(filter);
+  return json({ok:true,message:"Initial admin account created. Remove ADMIN_BOOTSTRAP_SECRET and ADMIN_BOOTSTRAP_EMAIL from Worker secrets now.",user:{id:idOf(updated),email:updated.email,role:updated.role}});
+}
+
 export async function handleAdminApi(request,db,env) {
   const url=new URL(request.url), path=url.pathname, method=request.method;
   if (!path.startsWith("/api/admin/")) return null;
+  if(path==="/api/admin/bootstrap"&&method==="POST")return bootstrapAdmin(request,db,env);
   const auth=await requireAdmin(request,db,env.JWT_SECRET);
   if (auth.response) return auth.response;
   const user=auth.user;
