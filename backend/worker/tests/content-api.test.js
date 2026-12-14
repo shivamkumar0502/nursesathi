@@ -53,9 +53,9 @@ test("serves site settings with safe defaults when no settings row exists", asyn
 
 test("serves published notes and hides premium note content from anonymous visitors", async () => {
   const db = fakeDb({ notes: collection([
-    { _id: 1, title: "Free note", is_published: 1, is_free: 1, content: "visible", key_points: '["a"]' },
-    { _id: 2, title: "Premium note", is_published: 1, is_free: 0, content: "secret", key_points: '["secret"]' },
-    { _id: 3, title: "Draft", is_published: 0, is_free: 1, content: "draft" },
+    { _id: 1, title: "Free note", is_published: 1, is_free: 1, sort_order: 1, content: "visible", key_points: '["a"]' },
+    { _id: 2, title: "Premium note", is_published: 1, is_free: 0, sort_order: 2, content: "secret", key_points: '["secret"]' },
+    { _id: 3, title: "Draft", is_published: 0, is_free: 1, sort_order: 3, content: "draft" },
   ]) });
   const result = await body(await handleContentApi(new Request("https://worker.test/api/notes"), db, {}));
   assert.equal(result.notes.length, 2);
