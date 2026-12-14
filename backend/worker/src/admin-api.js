@@ -424,6 +424,8 @@ export async function handleAdminApi(request,db,env) {
     return json({site:DEFAULT_SITE});
   }
 
+  if(path==="/api/admin/exam-categories"&&method==="GET") return json({categories:DEFAULT_SITE.examCategories});
+
   // Read-only payment ledger. Payment creation and verification are migrated separately.
   if(path==="/api/admin/payments"&&method==="GET"){
     const filter=url.searchParams.get("status")?{status:url.searchParams.get("status")}:{};
