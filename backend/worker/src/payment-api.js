@@ -44,8 +44,8 @@ async function razorpay(env,method,path,body){
   if(!response.ok)throw new Error(data?.error?.description||`Razorpay error (${response.status})`);
   return data;
 }
-async function markPaid(db,orderId,paymentId){
-  const session=db.client?.startSession?.();
+async function markPaid(db,client,orderId,paymentId){
+  const session=client?.startSession?.();
   if(!session)throw new Error("MongoDB transaction session is unavailable");
   let result=null;
   try{
@@ -68,7 +68,7 @@ async function markPaid(db,orderId,paymentId){
     return result;
   }finally{await session.endSession();}
 }
-export async function handlePaymentApi(request,db,env){
+export async function handlePaymentApi(request,db,env,client){
   const url=new URL(request.url),path=url.pathname,method=request.method;
   if(!path.startsWith("/api/payments/"))return null;
   if(path==="/api/payments/plans"&&method==="GET"){
@@ -85,7 +85,7 @@ export async function handlePaymentApi(request,db,env){
     const payment=event?.payload?.payment?.entity;
     if(["payment.captured","order.paid"].includes(event.event)&&payment?.order_id&&payment?.id){
       const row=await db.collection("payments").findOne({order_id:payment.order_id});
-      if(row)await markPaid(db,payment.order_id,payment.id);
+      if(row)await markPaid(db,client,payment.order_id,payment.id);
     }
     return json({ok:true});
   }
@@ -102,7 +102,6 @@ export async function handlePaymentApi(request,db,env){
       order=await razorpay(env,"POST","/orders",{amount,currency:"INR",receipt:`ns_${auth.user.id}_${Date.now().toString(36)}`,notes:{userId:String(auth.user.id),planId:plan.id}});
     }catch(error){console.error("[payments] order failed:",error?.message);return json({error:"Could not start the payment. Please try again."},502)}
     if(!order?.id)return json({error:"Payment provider returned an invalid order."},502);
-    await db.collection("payments").createIndex({order_id:1},{unique:true,name:"payments_order_unique"});
     await db.collection("payments").insertOne({_id:crypto.randomUUID(),user_id:auth.user.id,plan_id:plan.id,plan_name:plan.name,days:plan.days,amount,currency:"INR",order_id:order.id,status:"created",created_at:new Date()});
     return json({keyId:env.RAZORPAY_KEY_ID,orderId:order.id,amount,currency:"INR",plan,
       name:`${site.brandName||""} ${site.brandHighlight||""}`.trim(),
@@ -119,7 +118,7 @@ export async function handlePaymentApi(request,db,env){
     if(!row||String(row.user_id)!==String(auth.user.id))return json({error:"Payment not found."},404);
     if(!safeEqual(await hmac(env.RAZORPAY_KEY_SECRET,`${orderId}|${paymentId}`),signature))
       return json({error:"Payment could not be verified. If money was taken, contact the helpline."},400);
-    await markPaid(db,orderId,paymentId);
+    await markPaid(db,client,orderId,paymentId);
     const raw=String(auth.user.id),n=/^\d+$/.test(raw)?Number(raw):null;
     const fresh=await db.collection("users").findOne(n===null?{_id:raw}:{$or:[{_id:n},{_id:raw},{id:n}]});
     return json({ok:true,user:publicUser(fresh)});
