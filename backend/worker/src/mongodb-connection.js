@@ -76,7 +76,7 @@ export class MongoDBConnection extends DurableObject {
     const state = String(body.state || "").trim();
 
     if (name.length < 2 || name.length > 120) return json({ error: "Name must be between 2 and 120 characters." }, 400);
-    if (!EMAIL_RE.test(email) || email.length > 190) return json({ error: "Enter a valid email address." }, 400);
+    if (!isValidEmail(email) || email.length > 190) return json({ error: "Enter a valid email address." }, 400);
     if (password.length < 8 || password.length > 100) return json({ error: "Password must be between 8 and 100 characters." }, 400);
     if (phone.length > 20 || state.length > 60) return json({ error: "Phone or state is too long." }, 400);
 
