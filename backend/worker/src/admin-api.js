@@ -315,12 +315,25 @@ export async function handleAdminApi(request,db,env) {
       is_free:b.isFree??true,is_published:b.isPublished??true,sort_order:b.sortOrder??0}:null;
     if(method==="POST"){
       const next=await nextId(db,"classes"),doc={_id:next,id:next,...row,created_at:new Date()};
-      await db.collection("classes").insertOne(doc);return json({classItem:{...doc,id:next,videoUrl:doc.video_url,pdfUrl:"",thumbnailUrl:doc.thumbnail_url,isFree:bool(doc.is_free),isPublished:bool(doc.is_published)}},201);
+      await db.collection("classes").insertOne(doc);
+      if(b.notifyUsers&&doc.is_published){
+        const nid=await nextId(db,"notifications");
+        await db.collection("notifications").insertOne({_id:nid,id:nid,type:"class",title:`New class: ${doc.title}`,
+          message:[doc.is_free?"":"Premium",doc.subject,doc.chapter,doc.instructor].filter(Boolean).join(" • ")||"Watch in Video & Live Classes",
+          link:"/classes",link_label:"Open classes",created_at:new Date()});
+      }
+      return json({classItem:{...doc,id:next,videoUrl:doc.video_url,pdfUrl:"",thumbnailUrl:doc.thumbnail_url,isFree:bool(doc.is_free),isPublished:bool(doc.is_published)}},201);
     }
     const filter=idFilter(id),existing=await db.collection("classes").findOne(filter);
     if(method==="DELETE"){if(existing)await db.collection("classes").deleteOne(filter);return json({ok:true});}
     if(!existing)return json({error:"Class not found."},404);
     await db.collection("classes").updateOne(filter,{$set:row});
+    if(b.notifyUsers&&b.isPublished){
+      const nid=await nextId(db,"notifications");
+      await db.collection("notifications").insertOne({_id:nid,id:nid,type:"class",title:`Class updated: ${b.title}`,
+        message:[b.isFree?"":"Premium",b.subject,b.chapter,b.instructor].filter(Boolean).join(" • ")||"Watch in Video & Live Classes",
+        link:"/classes",link_label:"Open classes",created_at:new Date()});
+    }
     const saved=await db.collection("classes").findOne(filter);
     return json({classItem:{...saved,id:idOf(saved),videoUrl:saved.video_url,pdfUrl:"",thumbnailUrl:saved.thumbnail_url,isFree:bool(saved.is_free),isPublished:bool(saved.is_published)}});
   }
@@ -343,12 +356,26 @@ export async function handleAdminApi(request,db,env) {
       is_important:b.isImportant??false,is_published:b.isPublished??true}:null;
     if(method==="POST"){
       const next=await nextId(db,"jobs"),doc={_id:next,id:next,...row,created_at:new Date()};
-      await db.collection("jobs").insertOne(doc);return json({job:{...doc,id:next,links:parsed(doc.links,[]),tags:parsed(doc.tags,[]),isImportant:bool(doc.is_important),isPublished:bool(doc.is_published)}},201);
+      await db.collection("jobs").insertOne(doc);
+      if(b.notifyUsers!==false&&doc.is_published){
+        const nid=await nextId(db,"notifications");
+        const parts=[doc.organization];if(doc.vacancies)parts.push(`${doc.vacancies} posts`);if(doc.last_date)parts.push(`Last date: ${doc.last_date}`);if(doc.exam_date)parts.push(`Exam: ${doc.exam_date}`);
+        await db.collection("notifications").insertOne({_id:nid,id:nid,type:"job",title:`New job: ${doc.title}`,message:parts.join(" • "),
+          link:`/jobs/${next}`,link_label:"View details",job_id:next,created_at:new Date()});
+      }
+      return json({job:{...doc,id:next,links:parsed(doc.links,[]),tags:parsed(doc.tags,[]),isImportant:bool(doc.is_important),isPublished:bool(doc.is_published)}},201);
     }
     const filter=idFilter(id),existing=await db.collection("jobs").findOne(filter);
     if(method==="DELETE"){if(existing)await db.collection("jobs").deleteOne(filter);return json({ok:true});}
     if(!existing)return json({error:"Job not found."},404);
-    await db.collection("jobs").updateOne(filter,{$set:row});const saved=await db.collection("jobs").findOne(filter);
+    await db.collection("jobs").updateOne(filter,{$set:row});
+    if(b.notifyUsers!==false&&b.isPublished){
+      const nid=await nextId(db,"notifications");
+      const parts=[b.organization];if(b.vacancies)parts.push(`${b.vacancies} posts`);if(b.lastDate)parts.push(`Last date: ${b.lastDate}`);if(b.examDate)parts.push(`Exam: ${b.examDate}`);
+      await db.collection("notifications").insertOne({_id:nid,id:nid,type:"job",title:`Job updated: ${b.title}`,message:parts.join(" • "),
+        link:`/jobs/${id}`,link_label:"View details",job_id:id,created_at:new Date()});
+    }
+    const saved=await db.collection("jobs").findOne(filter);
     return json({job:{...saved,id:idOf(saved),links:parsed(saved.links,[]),tags:parsed(saved.tags,[]),isImportant:bool(saved.is_important),isPublished:bool(saved.is_published)}});
   }
 
