@@ -12,7 +12,8 @@
     "load-test": "node tests/load.test.js",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
-    "test:multi": "node tests/multi-server.test.js"
+    "test:multi": "node tests/multi-server.test.js",
+    "db:discover": "node scripts/mongodb-discover.js"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
