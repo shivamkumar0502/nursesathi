@@ -13,7 +13,9 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
     "test:multi": "node tests/multi-server.test.js",
-    "db:discover": "node scripts/mongodb-discover.js"
+    "db:discover": "node scripts/mongodb-discover.js",
+    "db:migrate:mongodb": "node scripts/migrate-sqlite-to-mongodb.js",
+    "db:migrate:mongodb:apply": "node scripts/migrate-sqlite-to-mongodb.js --apply"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
