@@ -33,7 +33,7 @@ async function noteDto(n, user, env) {
     id: idOf(n), title: n.title, subject: n.subject || "", chapter: n.chapter || "",
     category: n.category, content: canAccess ? n.content || "" : "",
     keyPoints: canAccess ? parsed(n.key_points, []) : [],
-    pdfUrl: canAccess ? (String(n.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(n.pdf_url).slice(5), env, user?.id ?? "public") : (/^https:\\/\\//i.test(String(n.pdf_url||"")) ? n.pdf_url : "")) : "", hasPdf: Boolean(n.pdf_url), pdfName: n.pdf_name || "",
+    pdfUrl: canAccess ? (String(n.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(n.pdf_url).slice(5), env, user?.id ?? "public") : ((String(n.pdf_url||"").startsWith("https://")||String(n.pdf_url||"").startsWith("http://")) ? n.pdf_url : "")) : "", hasPdf: Boolean(n.pdf_url), pdfName: n.pdf_name || "",
     pdfSize: Number(n.pdf_size || 0), isFree: free, locked: !canAccess,
     lockReason: canAccess ? null : (user ? "premium" : "login"),
     isPublished: bool(n.is_published), sortOrder: Number(n.sort_order || 0), createdAt: n.created_at,
@@ -60,7 +60,7 @@ async function classDto(c, user, env) {
   return {
     id: idOf(c), title: c.title, subject: c.subject || "", chapter: c.chapter || "",
     instructor: c.instructor || "", type: c.type || "recorded", status: c.status || "recorded",
-    videoUrl: canAccess ? c.video_url || "" : "", pdfUrl: canAccess ? (String(c.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(c.pdf_url).slice(5), env, user?.id ?? "public") : (/^https:\\/\\//i.test(String(c.pdf_url||"")) ? c.pdf_url : "")) : "",
+    videoUrl: canAccess ? c.video_url || "" : "", pdfUrl: canAccess ? (String(c.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(c.pdf_url).slice(5), env, user?.id ?? "public") : ((String(c.pdf_url||"").startsWith("https://")||String(c.pdf_url||"").startsWith("http://")) ? c.pdf_url : "")) : "",
     pdfName: c.pdf_name || "", hasPdf: Boolean(c.pdf_url),
     thumbnailUrl: c.thumbnail_url || (free ? youtubeThumb(c.video_url || "") : ""),
     customThumbnail: c.thumbnail_url || "", locked: !canAccess,
