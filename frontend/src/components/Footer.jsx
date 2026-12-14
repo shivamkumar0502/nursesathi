@@ -72,7 +72,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-slate-100 bg-slate-50">
-        <div className="shell flex flex-col gap-2 py-4 text-center text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+        <div className="shell flex flex-col gap-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 text-center text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:text-left md:pb-4">
           <p>© {year} Nurse Sathi. All rights reserved.</p>
           <p className="inline-flex items-center justify-center gap-1">Made for nursing aspirants <Heart className="h-3 w-3 fill-rose-500 text-rose-500" /></p>
         </div>
