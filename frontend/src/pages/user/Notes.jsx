@@ -14,7 +14,7 @@ import {
   Crown,
 } from 'lucide-react';
 import { useApi, useTitle } from '../../lib/hooks';
-import { fileUrl, openFile } from '../../lib/api';
+import { openFile } from '../../lib/api';
 import { ErrorBox, Empty, CardSkeleton } from '../../components/ui';
 import { PremiumBadge, PremiumModal } from '../../components/Premium';
 
@@ -33,6 +33,7 @@ export default function Notes() {
   const [openChapter, setOpenChapter] = useState('');
   const [openId, setOpenId] = useState(null);
   const [premiumFor, setPremiumFor] = useState(null);
+  const [fileError, setFileError] = useState('');
   useTitle('Study Notes');
 
   useEffect(() => {
@@ -138,6 +139,7 @@ export default function Notes() {
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
+      {fileError && <ErrorBox message={fileError} />}
       {loading && !data && <CardSkeleton count={4} className="h-24" />}
       {data && grouped.length === 0 && <Empty title="No notes found" text="Try another word, subject, or tab." />}
 
@@ -185,7 +187,6 @@ export default function Notes() {
                         {ch.topics.map((n) => {
                           const open = Boolean(debounced) || openId === n.id || ch.topics.length === 1;
                           const isExam = n.category === 'exam';
-                          const pdfHref = fileUrl(n.pdfUrl);
                           return (
                             <div key={n.id} className="bg-white">
                               <button
@@ -268,10 +269,10 @@ export default function Notes() {
                                         )}
                                       </div>
                                       <div className="flex shrink-0 gap-2">
-                                        <button type="button" onClick={() => openFile(n.pdfUrl, { filename: n.pdfName || "notes.pdf" }).catch((e) => setPremiumFor({ error: e.message }))} className="btn-light px-3 py-1.5 text-xs">
+                                        <button type="button" onClick={() => openFile(n.pdfUrl, { filename: n.pdfName || "notes.pdf" }).catch((e) => setFileError(e.message))} className="btn-light px-3 py-1.5 text-xs">
                                           <ExternalLink className="h-3.5 w-3.5" /> View
                                         </button>
-                                        <button type="button" onClick={() => openFile(n.pdfUrl, { download: true, filename: n.pdfName || "notes.pdf" }).catch((e) => setPremiumFor({ error: e.message }))} className="btn-primary px-3 py-1.5 text-xs">
+                                        <button type="button" onClick={() => openFile(n.pdfUrl, { download: true, filename: n.pdfName || "notes.pdf" }).catch((e) => setFileError(e.message))} className="btn-primary px-3 py-1.5 text-xs">
                                           <Download className="h-3.5 w-3.5" /> Download
                                         </button>
                                       </div>
