@@ -31,7 +31,7 @@ async function upload(request,db,env){
 }
 async function serveFile(request,db,env){
   const url=new URL(request.url),key=decodeURIComponent(url.pathname.slice("/api/files/".length));
-  if(!/^(pdfs|images)\/[a-z0-9-]+\.(pdf|jpg|png|webp)$/i.test(key))return json({error:"File not found."},404);
+  if(!/^(pdfs|images)\/[a-z0-9_-]+\.(pdf|jpg|png|webp)$/i.test(key))return json({error:"File not found."},404);
   const bucket=env.ASSETS;if(!bucket)return json({error:"File storage is not configured."},503);
   if(key.startsWith("pdfs/")){
     const exp=Number(url.searchParams.get("exp")),uid=url.searchParams.get("uid")||"",sig=url.searchParams.get("sig")||"";
