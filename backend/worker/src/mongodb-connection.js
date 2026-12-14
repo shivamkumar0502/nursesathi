@@ -1,0 +1,185 @@
+import { DurableObject } from "cloudflare:workers";
+import { MongoClient } from "mongodb";
+import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
+
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+function isValidEmail(email) {
+  const at = email.indexOf("@");
+  return at > 0 && at === email.lastIndexOf("@") && email.lastIndexOf(".") > at + 1 && !email.includes(" ");
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+export class MongoDBConnection extends DurableObject {
+  client;
+  databasePromise;
+  authAttempts = new Map();
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.client = new MongoClient(env.MONGODB_URI || "mongodb://127.0.0.1:27017", {
+      maxPoolSize: 1,
+      minPoolSize: 0,
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      maxIdleTimeMS: 20_000,
+      retryReads: true,
+      retryWrites: true,
+    });
+  }
+
+  async database() {
+    if (!this.env.MONGODB_URI) throw new Error("MONGODB_URI secret is not configured");
+    if (!this.databasePromise) {
+      this.databasePromise = this.client
+        .connect()
+        .then(async () => {
+          const db = this.client.db(this.env.MONGODB_DATABASE || "nursesathi");
+          await db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" });
+          return db;
+        })
+        .catch((error) => {
+          this.databasePromise = undefined;
+          throw error;
+        });
+    }
+    return this.databasePromise;
+  }
+
+  isAuthRateLimited(request) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const now = Date.now();
+    const current = this.authAttempts.get(ip);
+    if (!current || current.resetAt <= now) {
+      this.authAttempts.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return false;
+    }
+    current.count += 1;
+    if (this.authAttempts.size > 5_000) {
+      for (const [key, value] of this.authAttempts) if (value.resetAt <= now) this.authAttempts.delete(key);
+    }
+    return current.count > 12;
+  }
+
+  async register(request, db) {
+    if (this.isAuthRateLimited(request)) return json({ error: "Too many attempts. Try again later." }, 429);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+
+    const name = String(body.name || "").trim();
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+    const phone = String(body.phone || "").trim();
+    const state = String(body.state || "").trim();
+
+    if (name.length < 2 || name.length > 120) return json({ error: "Name must be between 2 and 120 characters." }, 400);
+    if (!isValidEmail(email) || email.length > 190) return json({ error: "Enter a valid email address." }, 400);
+    if (password.length < 8 || password.length > 100) return json({ error: "Password must be between 8 and 100 characters." }, 400);
+    if (phone.length > 20 || state.length > 60) return json({ error: "Phone or state is too long." }, 400);
+
+    const users = db.collection("users");
+    const existing = await users.findOne({ email }, { projection: { _id: 1 } });
+    if (existing) return json({ error: "This email is already registered. Please log in." }, 409);
+
+    const user = {
+      _id: crypto.randomUUID(),
+      name,
+      email,
+      phone,
+      state,
+      passwordHash: await hashPassword(password),
+      role: "user",
+      isBlocked: false,
+      premiumUntil: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    try {
+      await users.insertOne(user);
+    } catch (error) {
+      if (error?.code === 11000) return json({ error: "This email is already registered. Please log in." }, 409);
+      throw error;
+    }
+
+    const token = await signToken(user, this.env.JWT_SECRET);
+    return json({ token, user: publicUser(user) }, 201);
+  }
+
+  async login(request, db) {
+    if (this.isAuthRateLimited(request)) return json({ error: "Too many attempts. Try again later." }, 429);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+    if (!isValidEmail(email) || email.length > 190 || !password || password.length > 100) {
+      return json({ error: "Enter a valid email and password." }, 400);
+    }
+
+    const user = await db.collection("users").findOne({ email });
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+      return json({ error: "Wrong email or password." }, 401);
+    }
+    if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
+
+    const token = await signToken(user, this.env.JWT_SECRET);
+    return json({ token, user: publicUser(user) });
+  }
+
+  async currentUser(request, db) {
+    const authorization = request.headers.get("Authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const claims = await verifyToken(token, this.env.JWT_SECRET);
+    if (!claims) return json({ error: "Please log in to continue." }, 401);
+
+    const user = await db.collection("users").findOne({ _id: claims.sub });
+    if (!user) return json({ error: "Account not found." }, 401);
+    if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
+    return json({ user: publicUser(user) });
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    try {
+      const db = await this.database();
+
+      if (request.method === "GET" && ["/health", "/api/health"].includes(path)) {
+        await db.command({ ping: 1 });
+        return json({ ok: true, service: "nursesathi-api", database: "connected", timestamp: new Date().toISOString() });
+      }
+
+      if (request.method === "POST" && path === "/api/auth/register") {
+        if (!this.env.JWT_SECRET || this.env.JWT_SECRET.length < 32) {
+          return json({ error: "Authentication is not configured securely." }, 503);
+        }
+        return this.register(request, db);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/login") {
+        if (!this.env.JWT_SECRET || this.env.JWT_SECRET.length < 32) {
+          return json({ error: "Authentication is not configured securely." }, 503);
+        }
+        return this.login(request, db);
+      }
+
+      if (request.method === "GET" && path === "/api/auth/me") return this.currentUser(request, db);
+
+      return json({ error: "Route not found", code: "NOT_FOUND" }, 404);
+    } catch (error) {
+      console.error("MongoDB/API request failed", { name: error?.name, message: error?.message, path });
+      if (request.method === "GET" && ["/health", "/api/health"].includes(path)) {
+        return json({ ok: false, service: "nursesathi-api", database: "unavailable" }, 503);
+      }
+      return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+    }
+  }
+}
