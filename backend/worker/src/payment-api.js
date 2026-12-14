@@ -62,7 +62,7 @@ async function markPaid(db,client,orderId,paymentId){
         if(!user)throw new Error("Payment owner account not found");
         const current=Number(user.premium_until??user.premiumUntil??0);
         const premiumUntil=Math.max(Date.now(),Number.isFinite(current)?current:0)+Number(payment.days)*DAY_MS;
-        await users.updateOne(filter,{$set:{premium_until:premiumUntil,updated_at:new Date()}},{session});
+        await users.updateOne(filter,{$set:{premium_until:premiumUntil,premiumUntil,updated_at:new Date(),updatedAt:new Date()}},{session});
       }
       result=payment;
     });
