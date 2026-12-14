@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Upload, FileText, Trash2, ExternalLink } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
-import { post, put, del, uploadPdf, fileUrl } from '../../lib/api';
+import { post, put, del, uploadPdf, fileUrl, openFile } from '../../lib/api';
 import { Loader, ErrorBox, Empty } from '../../components/ui';
 import { Modal, Field, Toggle, LinesInput, ConfirmButton, PageTitle, Badge, useToast } from '../../components/admin/ui';
 
@@ -13,6 +13,7 @@ const blank = {
   content: '',
   keyPoints: [],
   pdfUrl: '',
+  pdfPreviewUrl: '',
   pdfName: '',
   pdfSize: 0,
   isFree: true,
@@ -47,7 +48,7 @@ function NoteForm({ initial, onClose, onSaved }) {
     setUploading(true);
     try {
       const uploaded = await uploadPdf(file);
-      setF((cur) => ({ ...cur, pdfUrl: uploaded.url, pdfName: uploaded.name, pdfSize: uploaded.size }));
+      setF((cur) => ({ ...cur, pdfUrl: uploaded.url, pdfPreviewUrl: uploaded.previewUrl || '', pdfName: uploaded.name, pdfSize: uploaded.size }));
       toast('PDF uploaded');
     } catch (e2) {
       setErr(e2.message);
@@ -123,12 +124,12 @@ function NoteForm({ initial, onClose, onSaved }) {
             />
             {f.pdfUrl && (
               <>
-                <a href={fileUrl(f.pdfUrl)} target="_blank" rel="noreferrer" className="btn-light px-2.5 py-2 text-xs" title="View PDF">
+                <button type="button" onClick={() => openFile(f.pdfPreviewUrl || f.pdfUrl, { filename: f.pdfName || "notes.pdf" }).catch((e) => setErr(e.message))} className="btn-light px-2.5 py-2 text-xs" title="View PDF">
                   <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                </button>
                 <button
                   type="button"
-                  onClick={() => setF({ ...f, pdfUrl: '', pdfName: '', pdfSize: 0 })}
+                  onClick={() => setF({ ...f, pdfUrl: '', pdfPreviewUrl: '', pdfName: '', pdfSize: 0 })}
                   className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
                   aria-label="Remove PDF"
                 >
@@ -217,14 +218,13 @@ export default function NotesPage() {
               <div className="text-xs font-medium text-nurse-700">{[n.subject, n.chapter].filter(Boolean).join(' → ')}</div>
               {n.content && <p className="mt-1 line-clamp-2 text-xs text-slate-600">{n.content}</p>}
               {n.pdfUrl && (
-                <a
-                  href={fileUrl(n.pdfUrl)}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => openFile(n.pdfPreviewUrl || n.pdfUrl, { filename: n.pdfName || "notes.pdf" }).catch((e) => toast(e.message, "error"))}
                   className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline"
                 >
                   <FileText className="h-3 w-3" /> {n.pdfName || 'View PDF'}
-                </a>
+                </button>
               )}
             </div>
             <div className="flex flex-col items-end gap-1">
