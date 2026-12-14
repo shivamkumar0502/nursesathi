@@ -3,7 +3,10 @@ import { MongoClient } from "mongodb";
 import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+function isValidEmail(email) {
+  const at = email.indexOf("@");
+  return at > 0 && at === email.lastIndexOf("@") && email.lastIndexOf(".") > at + 1 && !email.includes(" ");
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -116,7 +119,7 @@ export class MongoDBConnection extends DurableObject {
 
     const email = normalizeEmail(body.email);
     const password = String(body.password || "");
-    if (!EMAIL_RE.test(email) || email.length > 190 || !password || password.length > 100) {
+    if (!isValidEmail(email) || email.length > 190 || !password || password.length > 100) {
       return json({ error: "Enter a valid email and password." }, 400);
     }
 
