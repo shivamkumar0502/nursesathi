@@ -26,7 +26,7 @@ function applyCors(response, request, env) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, Idempotency-Key");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, Idempotency-Key, X-Admin-Bootstrap-Secret");
     headers.set("Access-Control-Max-Age", "86400");
   }
 
