@@ -8,7 +8,7 @@ function fakeDb(data={}) {
   return {collection(name) {
     const rows=data[name]||[];
     return {
-      async findOne(filter={}) { return rows.find(row=>Object.entries(filter).every(([k,v])=>row[k]===v))||null; },
+      async findOne(filter={}) { return rows.find(row=>Object.entries(filter).every(([k,v])=>k==="$or"?v.some(part=>Object.entries(part).every(([pk,pv])=>row[pk]===pv)):row[k]===v))||null; },
     };
   }};
 }
