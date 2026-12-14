@@ -1,4 +1,5 @@
 import { verifyToken, hashPassword } from "./auth.js";
+import { DEFAULT_SITE } from "./content-api.js";
 
 const H = { "content-type": "application/json; charset=utf-8" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: H });
@@ -258,5 +259,157 @@ export async function handleAdminApi(request,db,env) {
     }
     return json({total,page,limit,attempts});
   }
+
+  // Notes management
+  if(path==="/api/admin/notes" && method==="GET") {
+    const rows=await db.collection("notes").find({}).sort({sort_order:1,_id:-1}).toArray();
+    return json({notes:rows.map(n=>({id:idOf(n),title:n.title,subject:n.subject||"",chapter:n.chapter||"",category:n.category||"clinical",
+      content:n.content||"",keyPoints:parsed(n.key_points,[]),pdfUrl:"",hasPdf:Boolean(n.pdf_url),pdfName:n.pdf_name||"",
+      pdfSize:Number(n.pdf_size||0),isFree:n.is_free===undefined?true:bool(n.is_free),locked:false,lockReason:null,
+      isPublished:bool(n.is_published),sortOrder:Number(n.sort_order||0),createdAt:n.created_at}))});
+  }
+  if(path==="/api/admin/notes" && method==="POST" || /^\/api\/admin\/notes\/\d+$/.test(path) && ["PUT","DELETE"].includes(method)) {
+    const match=path.match(/\/(\d+)$/), id=match?Number(match[1]):null, b=method==="DELETE"?null:await readBody(request);
+    if(method!=="DELETE" && (!validObject(b)||!text(b.title,255,2)||!["clinical","exam"].includes(b.category||"clinical")
+      || typeof (b.content||"")!=="string" || (b.content||"").length>20000
+      || (b.keyPoints!==undefined&&!Array.isArray(b.keyPoints))
+      || (b.isFree!==undefined&&typeof b.isFree!=="boolean")||(b.isPublished!==undefined&&typeof b.isPublished!=="boolean")))
+      return json({error:"Invalid note data."},400);
+    const row=b?{title:b.title.trim(),subject:b.subject||"",chapter:b.chapter||"",category:b.category||"clinical",
+      content:b.content||"",key_points:JSON.stringify(b.keyPoints||[]),pdf_url:String(b.pdfUrl||""),
+      pdf_name:b.pdfUrl?(b.pdfName||"notes.pdf"):"",pdf_size:Number(b.pdfSize||0),is_free:b.isFree??true,
+      is_published:b.isPublished??true,sort_order:b.sortOrder??0}:null;
+    if(method==="POST"){
+      if(!row.content.trim()&&!row.pdf_url)return json({error:"Add note text or upload a PDF."},400);
+      const next=await nextId(db,"notes"),doc={_id:next,id:next,...row,created_at:new Date()};
+      await db.collection("notes").insertOne(doc);
+      return json({note:{...doc,keyPoints:parsed(doc.key_points,[]),pdfUrl:"",hasPdf:Boolean(doc.pdf_url),isFree:bool(doc.is_free),isPublished:bool(doc.is_published)}},201);
+    }
+    const filter=idFilter(id),existing=await db.collection("notes").findOne(filter);
+    if(method==="DELETE"){if(existing)await db.collection("notes").deleteOne(filter);return json({ok:true});}
+    if(!existing)return json({error:"Note not found."},404);
+    if(!row.content.trim()&&!row.pdf_url)return json({error:"Add note text or upload a PDF."},400);
+    await db.collection("notes").updateOne(filter,{$set:row});
+    const saved=await db.collection("notes").findOne(filter);
+    return json({note:{...saved,id:idOf(saved),keyPoints:parsed(saved.key_points,[]),pdfUrl:"",hasPdf:Boolean(saved.pdf_url),isFree:bool(saved.is_free),isPublished:bool(saved.is_published)}});
+  }
+
+  // Video/live class management
+  if(path==="/api/admin/classes" && method==="GET"){
+    const rows=await db.collection("classes").find({}).sort({sort_order:1,_id:-1}).toArray();
+    return json({classes:rows.map(c=>({id:idOf(c),title:c.title,subject:c.subject||"",chapter:c.chapter||"",instructor:c.instructor||"",
+      type:c.type||"recorded",status:c.status||"recorded",videoUrl:c.video_url||"",pdfUrl:"",pdfName:c.pdf_name||"",
+      hasPdf:Boolean(c.pdf_url),thumbnailUrl:c.thumbnail_url||"",customThumbnail:c.thumbnail_url||"",locked:false,lockReason:null,
+      description:c.description||"",scheduledAt:c.scheduled_at||"",durationMinutes:Number(c.duration_minutes||0),
+      isFree:c.is_free===undefined?true:bool(c.is_free),isPublished:bool(c.is_published),sortOrder:Number(c.sort_order||0),createdAt:c.created_at}))});
+  }
+  if(path==="/api/admin/classes" && method==="POST" || /^\/api\/admin\/classes\/\d+$/.test(path)&&["PUT","DELETE"].includes(method)){
+    const match=path.match(/\/(\d+)$/),id=match?Number(match[1]):null,b=method==="DELETE"?null:await readBody(request);
+    if(method!=="DELETE"&&(!validObject(b)||!text(b.title,255,2)||!["live","recorded"].includes(b.type||"recorded")
+      ||!["upcoming","live","recorded"].includes(b.status||"recorded")||!text(b.videoUrl,1000,9)||!/^https?:\/\//i.test(b.videoUrl)
+      ||(b.isFree!==undefined&&typeof b.isFree!=="boolean")||(b.isPublished!==undefined&&typeof b.isPublished!=="boolean")))
+      return json({error:"Invalid class data. A valid http(s) videoUrl is required."},400);
+    const row=b?{title:b.title.trim(),subject:b.subject||"",chapter:b.chapter||"",instructor:b.instructor||"",type:b.type||"recorded",
+      status:b.status||"recorded",video_url:b.videoUrl,pdf_url:b.pdfUrl||"",pdf_name:b.pdfUrl?(b.pdfName||"class-notes.pdf"):"",
+      thumbnail_url:b.thumbnailUrl||"",description:b.description||"",scheduled_at:b.scheduledAt||"",duration_minutes:b.durationMinutes||0,
+      is_free:b.isFree??true,is_published:b.isPublished??true,sort_order:b.sortOrder??0}:null;
+    if(method==="POST"){
+      const next=await nextId(db,"classes"),doc={_id:next,id:next,...row,created_at:new Date()};
+      await db.collection("classes").insertOne(doc);return json({classItem:{...doc,id:next,videoUrl:doc.video_url,pdfUrl:"",thumbnailUrl:doc.thumbnail_url,isFree:bool(doc.is_free),isPublished:bool(doc.is_published)}},201);
+    }
+    const filter=idFilter(id),existing=await db.collection("classes").findOne(filter);
+    if(method==="DELETE"){if(existing)await db.collection("classes").deleteOne(filter);return json({ok:true});}
+    if(!existing)return json({error:"Class not found."},404);
+    await db.collection("classes").updateOne(filter,{$set:row});
+    const saved=await db.collection("classes").findOne(filter);
+    return json({classItem:{...saved,id:idOf(saved),videoUrl:saved.video_url,pdfUrl:"",thumbnailUrl:saved.thumbnail_url,isFree:bool(saved.is_free),isPublished:bool(saved.is_published)}});
+  }
+
+  // Job management
+  if(path==="/api/admin/jobs"&&method==="GET"){
+    const [rows,total]=await Promise.all([db.collection("jobs").find({}).sort({_id:-1}).skip(skip).limit(limit).toArray(),db.collection("jobs").countDocuments({})]);
+    return json({jobs:rows.map(j=>({id:idOf(j),title:j.title,organization:j.organization,description:j.description||"",location:j.location||"",
+      vacancies:j.vacancies||"",qualification:j.qualification||"",salary:j.salary||"",startDate:j.start_date||null,lastDate:j.last_date||null,
+      examDate:j.exam_date||null,links:parsed(j.links,[]),tags:parsed(j.tags,[]),isImportant:bool(j.is_important),isPublished:bool(j.is_published),createdAt:j.created_at})),total,page,limit});
+  }
+  if(path==="/api/admin/jobs"&&method==="POST"||/^\/api\/admin\/jobs\/\d+$/.test(path)&&["PUT","DELETE"].includes(method)){
+    const match=path.match(/\/(\d+)$/),id=match?Number(match[1]):null,b=method==="DELETE"?null:await readBody(request);
+    if(method!=="DELETE"&&(!validObject(b)||!text(b.title,255,3)||!text(b.organization,190,2)
+      ||(b.links!==undefined&&!Array.isArray(b.links))||(b.tags!==undefined&&!Array.isArray(b.tags))))
+      return json({error:"Invalid job data."},400);
+    const row=b?{title:b.title.trim(),organization:b.organization.trim(),description:b.description||"",location:b.location||"",
+      vacancies:b.vacancies||"",qualification:b.qualification||"",salary:b.salary||"",start_date:b.startDate||null,
+      last_date:b.lastDate||null,exam_date:b.examDate||null,links:JSON.stringify(b.links||[]),tags:JSON.stringify(b.tags||[]),
+      is_important:b.isImportant??false,is_published:b.isPublished??true}:null;
+    if(method==="POST"){
+      const next=await nextId(db,"jobs"),doc={_id:next,id:next,...row,created_at:new Date()};
+      await db.collection("jobs").insertOne(doc);return json({job:{...doc,id:next,links:parsed(doc.links,[]),tags:parsed(doc.tags,[]),isImportant:bool(doc.is_important),isPublished:bool(doc.is_published)}},201);
+    }
+    const filter=idFilter(id),existing=await db.collection("jobs").findOne(filter);
+    if(method==="DELETE"){if(existing)await db.collection("jobs").deleteOne(filter);return json({ok:true});}
+    if(!existing)return json({error:"Job not found."},404);
+    await db.collection("jobs").updateOne(filter,{$set:row});const saved=await db.collection("jobs").findOne(filter);
+    return json({job:{...saved,id:idOf(saved),links:parsed(saved.links,[]),tags:parsed(saved.tags,[]),isImportant:bool(saved.is_important),isPublished:bool(saved.is_published)}});
+  }
+
+  // Notifications
+  if(path==="/api/admin/notifications"&&method==="GET"){
+    const rows=await db.collection("notifications").find({}).sort({_id:-1}).limit(200).toArray();
+    return json({notifications:rows.map(n=>({id:idOf(n),type:n.type,title:n.title,message:n.message||"",link:n.link||"",linkLabel:n.link_label||"",jobId:n.job_id,createdAt:n.created_at}))});
+  }
+  if(path==="/api/admin/notifications"&&method==="POST"){
+    const b=await readBody(request);
+    if(!validObject(b)||!text(b.title,255,2)||!["general","job","test","class"].includes(b.type||"general")
+      ||(b.link!==undefined&&(!text(b.link,500)||!(b.link.startsWith("/")||/^https?:\/\//i.test(b.link)))))
+      return json({error:"Invalid notification data."},400);
+    const id=await nextId(db,"notifications"),doc={_id:id,id,type:b.type||"general",title:b.title.trim(),message:b.message||"",
+      link:b.link||"",link_label:b.linkLabel||"",created_at:new Date()};
+    await db.collection("notifications").insertOne(doc);
+    return json({notification:{id,type:doc.type,title:doc.title,message:doc.message,link:doc.link,linkLabel:doc.link_label,createdAt:doc.created_at}},201);
+  }
+  const notificationMatch=path.match(/^\/api\/admin\/notifications\/(\d+)$/);
+  if(notificationMatch&&method==="DELETE"){await db.collection("notifications").deleteOne(idFilter(Number(notificationMatch[1])));return json({ok:true});}
+
+  // Site settings; only known top-level keys can be changed.
+  if(path==="/api/admin/settings"&&method==="GET"){
+    const row=await db.collection("settings").findOne({key:"site"});
+    return json({site:{...DEFAULT_SITE,...(row?parsed(row.value,{}):{})},defaults:DEFAULT_SITE});
+  }
+  if(path==="/api/admin/settings"&&method==="PUT"){
+    const b=await readBody(request);if(!validObject(b))return json({error:"Invalid settings."},400);
+    const patch={};for(const key of Object.keys(DEFAULT_SITE))if(b[key]!==undefined)patch[key]=b[key];
+    if(patch.modules!==undefined&&!Array.isArray(patch.modules))return json({error:"modules must be a list."},400);
+    if(patch.examCategories!==undefined&&!Array.isArray(patch.examCategories))return json({error:"examCategories must be a list."},400);
+    if(patch.premiumPlans!==undefined){
+      if(!Array.isArray(patch.premiumPlans))return json({error:"premiumPlans must be a list."},400);
+      patch.premiumPlans=patch.premiumPlans.map(p=>({id:String(p.id||"").slice(0,40),name:String(p.name||""),days:Number(p.days),price:Number(p.price)}))
+        .filter(p=>p.id&&p.name&&Number.isInteger(p.days)&&p.days>0&&p.price>=1);
+      if(patch.premiumPlans.length!==b.premiumPlans.length||new Set(patch.premiumPlans.map(p=>p.id)).size!==patch.premiumPlans.length)
+        return json({error:"Each plan needs a unique id, name, positive days and price."},400);
+    }
+    if(JSON.stringify(patch).length>50000)return json({error:"Settings are too large."},400);
+    const current=await db.collection("settings").findOne({key:"site"}),site={...DEFAULT_SITE,...(current?parsed(current.value,{}):{}),...patch};
+    await db.collection("settings").updateOne({key:"site"},{$set:{value:JSON.stringify(site),updated_at:new Date()}},{upsert:true});
+    return json({site});
+  }
+  if(path==="/api/admin/settings/reset"&&method==="POST"){
+    await db.collection("settings").deleteOne({key:"site"});
+    return json({site:DEFAULT_SITE});
+  }
+
+  // Read-only payment ledger. Payment creation and verification are migrated separately.
+  if(path==="/api/admin/payments"&&method==="GET"){
+    const filter=url.searchParams.get("status")?{status:url.searchParams.get("status")}:{};
+    const [rows,total,paid]=await Promise.all([
+      db.collection("payments").find(filter).sort({_id:-1}).skip(skip).limit(limit).toArray(),
+      db.collection("payments").countDocuments(filter),db.collection("payments").find({status:"paid"}).toArray()]);
+    const payments=[];
+    for(const p of rows){const u=await db.collection("users").findOne(idFilter(p.user_id));payments.push({id:idOf(p),name:u?.name||"",email:u?.email||"",
+      planName:p.plan_name,days:p.days,amountRupees:Number(p.amount||0)/100,status:p.status,orderId:p.order_id,paymentId:p.payment_id||"",createdAt:p.created_at,paidAt:p.paid_at});}
+    return json({total,page,limit,paidTotalRupees:paid.reduce((s,p)=>s+Number(p.amount||0),0)/100,payments});
+  }
+  if(path==="/api/admin/uploads/pdf"||path==="/api/admin/uploads/image")
+    return json({error:"Worker R2 upload support is not configured yet."},501);
+
   return json({error:"Admin route not found.",code:"NOT_FOUND"},404);
 }
