@@ -63,6 +63,7 @@ export class MongoDBConnection extends DurableObject {
             db.collection("attempts").createIndex({ test_id: 1 }, { name: "attempts_test" }),
             db.collection("test_best").createIndex({ test_id: 1, user_id: 1 }, { unique: true, name: "test_best_student_unique" }),
             db.collection("test_best").createIndex({ test_id: 1, score: -1, time_spent: 1 }, { name: "test_best_leaderboard" }),
+            db.collection("payments").createIndex({ order_id: 1 }, { unique: true, sparse: true, name: "payments_order_unique" }),
           ]);
           return db;
         })
