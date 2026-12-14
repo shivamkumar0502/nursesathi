@@ -74,7 +74,12 @@ export function fileUrl(u) {
 
 export async function openFile(url, { download = false, filename = 'document.pdf' } = {}) {
   if (!url) throw new ApiError('File is not available.', 404);
-  const target = /^https?:\\/\\//i.test(url) ? url : `${BASE}${url}`;
+  if (/^https?:\\/\\//i.test(url)) {
+    const external = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!external) throw new ApiError('Your browser blocked the new tab. Allow pop-ups and try again.', 0);
+    return;
+  }
+  const target = `${BASE}${url}`;
   const popup = download ? null : window.open('about:blank', '_blank');
   const headers = { Accept: 'application/pdf, image/*, */*' };
   const token = getToken();
