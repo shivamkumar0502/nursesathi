@@ -4,6 +4,7 @@ import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from
 import { handleTestApi } from "./test-api.js";
 import { handleContentApi } from "./content-api.js";
 import { handleAdminApi } from "./admin-api.js";
+import { handleFileApi } from "./file-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -259,6 +260,9 @@ export class MongoDBConnection extends DurableObject {
 
       const contentApiResponse = await handleContentApi(request, db, this.env);
       if (contentApiResponse) return contentApiResponse;
+
+      const fileApiResponse = await handleFileApi(request, db, this.env);
+      if (fileApiResponse) return fileApiResponse;
 
       const adminApiResponse = await handleAdminApi(request, db, this.env);
       if (adminApiResponse) return adminApiResponse;
