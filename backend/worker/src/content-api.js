@@ -1,4 +1,5 @@
 import { verifyToken } from "./auth.js";
+import { signedR2Url } from "./file-api.js";
 
 const headers = { "content-type": "application/json; charset=utf-8" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -25,7 +26,7 @@ async function optionalUser(request, db, secret) {
   return { ...user, id: idOf(user), premiumUntil: user.premiumUntil ?? user.premium_until ?? 0 };
 }
 
-function noteDto(n, user) {
+async function noteDto(n, user, env) {
   const free = n.is_free === undefined || n.is_free === null ? true : bool(n.is_free);
   const canAccess = free || hasPremium(user);
   return {
@@ -33,7 +34,7 @@ function noteDto(n, user) {
     category: n.category, content: canAccess ? n.content || "" : "",
     keyPoints: canAccess ? parsed(n.key_points, []) : [],
     // Private managed files are deliberately not exposed until the Worker R2 signer is configured.
-    pdfUrl: "", hasPdf: Boolean(n.pdf_url), pdfName: n.pdf_name || "",
+    pdfUrl: canAccess && String(n.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(n.pdf_url).slice(5), env) : "", hasPdf: Boolean(n.pdf_url), pdfName: n.pdf_name || "",
     pdfSize: Number(n.pdf_size || 0), isFree: free, locked: !canAccess,
     lockReason: canAccess ? null : (user ? "premium" : "login"),
     isPublished: bool(n.is_published), sortOrder: Number(n.sort_order || 0), createdAt: n.created_at,
@@ -54,13 +55,13 @@ function youtubeThumb(value) {
   } catch { return ""; }
 }
 
-function classDto(c, user) {
+async function classDto(c, user, env) {
   const free = c.is_free === undefined || c.is_free === null ? true : bool(c.is_free);
   const canAccess = free ? Boolean(user) : hasPremium(user);
   return {
     id: idOf(c), title: c.title, subject: c.subject || "", chapter: c.chapter || "",
     instructor: c.instructor || "", type: c.type || "recorded", status: c.status || "recorded",
-    videoUrl: canAccess ? c.video_url || "" : "", pdfUrl: "",
+    videoUrl: canAccess ? c.video_url || "" : "", pdfUrl: canAccess && String(c.pdf_url||"").startsWith("r2://") ? await signedR2Url(String(c.pdf_url).slice(5), env) : "",
     pdfName: c.pdf_name || "", hasPdf: Boolean(c.pdf_url),
     thumbnailUrl: c.thumbnail_url || (free ? youtubeThumb(c.video_url || "") : ""),
     customThumbnail: c.thumbnail_url || "", locked: !canAccess,
@@ -139,7 +140,7 @@ export async function handleContentApi(request, db, env) {
     const rows = await db.collection("notes").find({ is_published: { $in: [true, 1, "1"] } })
       .sort({ sort_order: 1, _id: -1 }).toArray();
     const { category, subject, chapter, q } = Object.fromEntries(url.searchParams);
-    let list = rows.map((n) => ({ dto: noteDto(n, user), search: [n.title, n.subject, n.chapter, n.content, parsed(n.key_points, []).join(" ")].join(" ").toLowerCase() }));
+    let list = await Promise.all(rows.map(async (n) => ({ dto: await noteDto(n, user, env), search: [n.title, n.subject, n.chapter, n.content, parsed(n.key_points, []).join(" ")].join(" ").toLowerCase() })));
     if (category && category !== "all") list = list.filter((x) => x.dto.category === category);
     if (subject && subject !== "All") list = list.filter((x) => x.dto.subject.toLowerCase() === subject.toLowerCase());
     if (chapter && chapter !== "All") list = list.filter((x) => x.dto.chapter.toLowerCase() === chapter.toLowerCase());
@@ -169,7 +170,7 @@ export async function handleContentApi(request, db, env) {
       page = Math.max(1, Number(url.searchParams.get("page")) || 1);
       list = list.slice((page - 1) * limit, page * limit);
     }
-    return json({ classes: list.map((r) => classDto(r, user)), total, page, limit,
+    return json({ classes: await Promise.all(list.map((r) => classDto(r, user, env))), total, page, limit,
       hasMore: page * limit < total, subjects: [...new Set(rows.map((r) => r.subject).filter(Boolean))],
       hasPremium: rows.some((r) => !free(r)) });
   }
