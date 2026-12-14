@@ -48,13 +48,13 @@ CORS_ORIGIN=http://localhost:5173
 ## Implemented endpoints
 
 - `GET /api/health` — checks MongoDB connectivity and returns 503 if the database is unavailable.
-- `POST /api/auth/register` — validates input, hashes passwords with PBKDF2-SHA-256, enforces unique email, and returns a signed JWT.
+- `POST /api/auth/register` — validates input, hashes new passwords with PBKDF2-SHA-256, verifies legacy Express scrypt hashes and upgrades them after successful login, enforces unique email, and returns a signed JWT.
 - `POST /api/auth/login` — verifies credentials and blocked-account status.
 - `GET /api/auth/me` — validates the bearer token and returns the current user.
 
 Registration and login require a `JWT_SECRET` of at least 32 characters. Set it as a Worker secret, not a plain-text variable. The current auth throttle is an in-memory per-IP guard inside the Durable Object; configure Cloudflare edge rate limiting/WAF before public production traffic because in-memory counters reset when the object is evicted.
 
-New registrations require passwords of at least 8 characters. This Worker uses a fresh MongoDB user collection and does not import legacy SQL users.
+New registrations require passwords of at least 8 characters. Existing migrated users retain their numeric MongoDB `_id` values and snake_case fields; the Worker reads both legacy and current field formats. A successful legacy login upgrades only that user’s password hash to PBKDF2 without changing their ID.
 
 ## Migration policy
 
