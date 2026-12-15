@@ -3,7 +3,9 @@ import scryptModule from "scrypt-js";
 const scrypt = scryptModule.scrypt;
 
 const encoder = new TextEncoder();
-const ITERATIONS = 310_000;
+// Cloudflare Workers WebCrypto currently rejects PBKDF2 iteration counts above 100,000.
+// Keep this value within the Workers runtime limit so registration and legacy-password upgrades work.
+const ITERATIONS = 100_000;
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 function base64url(bytes) {
