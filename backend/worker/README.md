@@ -59,12 +59,19 @@ RAZORPAY_WEBHOOK_SECRET=
    npx wrangler deploy
    ```
 
-## Implemented endpoints
+## Implemented API surface
 
-- `GET /api/health` — checks MongoDB connectivity and returns 503 if the database is unavailable.
-- `POST /api/auth/register` — validates input, hashes new passwords with PBKDF2-SHA-256, verifies legacy Express scrypt hashes and upgrades them after successful login, enforces unique email, and returns a signed JWT.
-- `POST /api/auth/login` — verifies credentials and blocked-account status.
-- `GET /api/auth/me` — validates the bearer token and returns the current user.
+The Worker currently has MongoDB-native handlers for the following API areas:
+
+- Health: `GET /api/health`.
+- Authentication/profile: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`. New passwords use PBKDF2-SHA-256; legacy Express scrypt hashes are verified and upgraded after successful login.
+- Tests/results: `GET /api/tests`, `GET /api/tests/:id`, `GET /api/tests/:id/questions`, `POST /api/tests/:id/submit`, `GET /api/tests/:id/leaderboard`, `GET /api/me/attempts`, `GET /api/attempts/:id`.
+- Public content: `GET /api/settings`, `GET /api/notes`, `GET /api/classes`, `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/notifications`, `POST /api/notifications/seen`.
+- Admin: dashboard stats; user, test, question, note, class, job and notification management; attempts; site settings; exam categories; payments ledger; and one-time admin bootstrap.
+- Files: `POST /api/admin/uploads/pdf`, `POST /api/admin/uploads/image`, and authenticated/signed `GET /api/files/:key` delivery through R2.
+- Payments: `GET /api/payments/plans`, authenticated `POST /api/payments/order`, authenticated `POST /api/payments/verify`, and signed `POST /api/payments/webhook`.
+
+This is implementation coverage, not a declaration that the production cutover is complete. Before switching the live frontend, compare request/response contracts with every frontend call site, run end-to-end regression tests against a staging Worker, verify Razorpay test-mode and R2 flows, and confirm rollback/backup procedures. Keep Express/SQLite intact until those gates pass.
 
 Registration and login require a `JWT_SECRET` of at least 32 characters. Set it as a Worker secret, not a plain-text variable. The current auth throttle is an in-memory per-IP guard inside the Durable Object; configure Cloudflare edge rate limiting/WAF before public production traffic because in-memory counters reset when the object is evicted.
 
@@ -89,7 +96,7 @@ The frontend production build must also pass from `frontend/` using `npm run bui
 
 ## Migration policy
 
-Do not point the current frontend at this Worker until its required routes have been migrated and verified. The legacy Express backend is retained as the reference implementation. Migrate feature-by-feature (authentication, tests, attempts/results, content, admin, payments), preserving API contracts where possible.
+The Worker has MongoDB-native handlers for the main API areas listed above, but endpoint presence alone does not prove contract parity. Audit every frontend API call against the Express behavior and Worker response shape, then run staging end-to-end checks before changing `VITE_API_URL`. Keep the legacy Express/SQL implementation and SQLite-to-MongoDB migration utility available for rollback and data verification until the cutover is explicitly signed off.
 
 ## Security notes
 
