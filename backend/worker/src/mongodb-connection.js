@@ -5,6 +5,7 @@ import { handleTestApi } from "./test-api.js";
 import { handleContentApi } from "./content-api.js";
 import { handleAdminApi } from "./admin-api.js";
 import { handleFileApi } from "./file-api.js";
+import { handlePaymentApi } from "./payment-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -263,6 +264,9 @@ export class MongoDBConnection extends DurableObject {
 
       const fileApiResponse = await handleFileApi(request, db, this.env);
       if (fileApiResponse) return fileApiResponse;
+
+      const paymentApiResponse = await handlePaymentApi(request, db, this.env, this.client);
+      if (paymentApiResponse) return paymentApiResponse;
 
       const adminApiResponse = await handleAdminApi(request, db, this.env);
       if (adminApiResponse) return adminApiResponse;
