@@ -173,18 +173,21 @@ export async function handleAdminApi(request,db,env) {
     const filter={};
     if(role) filter.role=role;
     if(plan==="premium") filter.$or=[{premium_until:{$gt:Date.now()}},{premiumUntil:{$gt:new Date()}}];
-    if(plan==="free") filter.$and=[{$or:[{premium_until:null},{premium_until:{$lte:Date.now()}},{premium_until:{$exists:false}}]},{$or:[{premiumUntil:null},{premiumUntil:{$lte:new Date()}},{premiumUntil:{$exists:false}}]}];
+    if(plan==="free") filter.$and=[
+      {$or:[{premium_until:null},{premium_until:{$lte:Date.now()}},{premium_until:{$exists:false}}]},
+      {$or:[{premiumUntil:null},{premiumUntil:{$lte:new Date()}},{premiumUntil:{$exists:false}}]},
+    ];
     if(q) {
-      const escaped=q.replace(/[.*+?^${}()|[\]\\]/g,"\\  if(path==="/api/admin/users" && method==="GET") {
-    const q=(url.searchParams.get("q")||"").trim().toLowerCase(), role=url.searchParams.get("role"), plan=url.searchParams.get("plan");
-    const filter={};
-    if(role) filter.role=role;
-    if(plan==="premium") filter.premium_until={$gt:Date.now()};
-    if(plan==="free") filter.$or=[{premium_until:null},{premium_until:{$lte:Date.now()}},{premium_until:{$exists:false}}];
-    let rows=await db.collection("users").find(filter).sort({_id:-1}).toArray();
-    if(q) rows=rows.filter(u=>[u.name,u.email,u.phone].join(" ").toLowerCase().includes(q));
-    const total=rows.length;
-    return json({users:rows.slice(skip,skip+limit).map(userDto),total,page,limit});
+      const escaped=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+      const search={$regex:escaped,$options:"i"};
+      filter.$and=[...(filter.$and||[]),{$or:[{name:search},{email:search},{phone:search}]}];
+    }
+    const users=db.collection("users");
+    const [total,rows]=await Promise.all([
+      users.countDocuments(filter),
+      users.find(filter).sort({_id:-1}).skip(skip).limit(limit).toArray(),
+    ]);
+    return json({users:rows.map(userDto),total,page,limit});
   }");
       const search={$regex:escaped,$options:"i"};
       filter.$and=[...(filter.$and||[]),{$or:[{name:search},{email:search},{phone:search}]}];
