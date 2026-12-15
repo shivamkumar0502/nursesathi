@@ -71,3 +71,31 @@ test("rejects payment verification for an order owned by another account",async(
   assert.equal(response.status,404);
   assert.equal((await response.json()).error,"Payment not found.");
 });
+
+
+async function signature(secret,value){
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function transactionClient(){
+  return {startSession(){return {async withTransaction(fn){return fn();},async endSession(){}};}};
+}
+test("verified payment grants Premium once and is safe to retry",async()=>{
+  const user={_id:7,id:7,email:"student@example.com",name:"Student",role:"user",premium_until:0};
+  const payment={_id:"p1",user_id:7,plan_id:"3m",plan_name:"3 Months",days:90,amount:29900,order_id:"order_paid_1",status:"created"};
+  const data={users:[user],payments:[payment]};
+  const db=fakeDb(data),token=await signToken(user,secret),keySecret="razorpay-live-secret";
+  const body={razorpay_order_id:payment.order_id,razorpay_payment_id:"pay_123"};
+  body.razorpay_signature=await signature(keySecret,body.razorpay_order_id+"|"+body.razorpay_payment_id);
+  const request=()=>new Request("https://worker.test/api/payments/verify",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const env={JWT_SECRET:secret,RAZORPAY_KEY_ID:"key",RAZORPAY_KEY_SECRET:keySecret};
+  const first=await handlePaymentApi(request(),db,env,transactionClient());
+  assert.equal(first.status,200);
+  assert.equal((await first.json()).ok,true);
+  const granted=user.premium_until;
+  assert.ok(granted>Date.now()+89*864e5);
+  assert.equal(payment.status,"paid");
+  const second=await handlePaymentApi(request(),db,env,transactionClient());
+  assert.equal(second.status,200);
+  assert.equal(user.premium_until,granted,"duplicate verification must not extend Premium again");
+});
