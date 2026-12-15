@@ -468,13 +468,14 @@ export async function handleAdminApi(request,db,env) {
   // Read-only payment ledger. Payment creation and verification are migrated separately.
   if(path==="/api/admin/payments"&&method==="GET"){
     const filter=url.searchParams.get("status")?{status:url.searchParams.get("status")}:{};
-    const [rows,total,paid]=await Promise.all([
+    const [rows,total,paidTotal]=await Promise.all([
       db.collection("payments").find(filter).sort({_id:-1}).skip(skip).limit(limit).toArray(),
-      db.collection("payments").countDocuments(filter),db.collection("payments").find({status:"paid"}).toArray()]);
+      db.collection("payments").countDocuments(filter),
+      db.collection("payments").aggregate([{$match:{status:"paid"}},{$group:{_id:null,total:{$sum:"$amount"}}}]).toArray()]);
     const payments=[];
     for(const p of rows){const u=await db.collection("users").findOne(idFilter(p.user_id));payments.push({id:idOf(p),name:u?.name||"",email:u?.email||"",
       planName:p.plan_name,days:p.days,amountRupees:Number(p.amount||0)/100,status:p.status,orderId:p.order_id,paymentId:p.payment_id||"",createdAt:p.created_at,paidAt:p.paid_at});}
-    return json({total,page,limit,paidTotalRupees:paid.reduce((s,p)=>s+Number(p.amount||0),0)/100,payments});
+    return json({total,page,limit,paidTotalRupees:Number(paidTotal[0]?.total||0)/100,payments});
   }
   if(path==="/api/admin/uploads/pdf"||path==="/api/admin/uploads/image")
     return json({error:"Worker R2 upload support is not configured yet."},501);
