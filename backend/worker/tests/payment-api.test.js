@@ -7,10 +7,11 @@ const secret="worker-payment-test-secret-at-least-32-characters";
 function fakeDb(data={}) {
   return {collection(name) {
     const rows=data[name]||[];
+    const matches=(row,filter)=>Object.entries(filter).every(([k,v])=>k==="$or"?v.some(part=>matches(row,part)):row[k]===v);
     return {
-      async findOne(filter={},options={}) { return rows.find(row=>Object.entries(filter).every(([k,v])=>k==="$or"?v.some(part=>Object.entries(part).every(([pk,pv])=>row[pk]===pv)):row[k]===v))||null; },
+      async findOne(filter={}) { return rows.find(row=>matches(row,filter))||null; },
       async insertOne(row) { rows.push(row); return {insertedId:row._id}; },
-      async updateOne(filter,update) { const row=rows.find(row=>Object.entries(filter).every(([k,v])=>row[k]===v)); if(!row)return {matchedCount:0,modifiedCount:0}; Object.assign(row,update.$set||{}); return {matchedCount:1,modifiedCount:1}; },
+      async updateOne(filter,update) { const row=rows.find(row=>matches(row,filter)); if(!row)return {matchedCount:0,modifiedCount:0}; Object.assign(row,update.$set||{}); return {matchedCount:1,modifiedCount:1}; },
     };
   }};
 }
