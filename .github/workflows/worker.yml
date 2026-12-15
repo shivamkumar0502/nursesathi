@@ -5,6 +5,7 @@ on:
     branches: [feat/mongodb-native-backend]
     paths:
       - "backend/worker/**"
+      - "frontend/**"
       - ".github/workflows/worker.yml"
   pull_request:
     paths:
