@@ -93,3 +93,51 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
   assert.equal(response.status,200);
   assert.equal(user.role,"admin");
 });
+
+
+test("admin stats aggregate weekly counts without loading full user or attempt collections", async () => {
+  const user = { _id: 1, id: 1, email: "admin@example.com", role: "admin", is_blocked: false };
+  const seenPipelines = [];
+  const cursor = (rows = []) => ({
+    sort() { return this; },
+    limit() { return this; },
+    async toArray() { return rows; },
+  });
+  const db = {
+    collection(name) {
+      if (name === "users") return {
+        async findOne() { return user; },
+        async countDocuments() { return 1; },
+        aggregate(pipeline) {
+          seenPipelines.push(pipeline);
+          return { async next() { return { count: 4 }; } };
+        },
+        find() { return cursor(); },
+      };
+      if (name === "attempts") return {
+        async countDocuments() { return 0; },
+        aggregate(pipeline) {
+          seenPipelines.push(pipeline);
+          return { async next() { return { count: 7 }; } };
+        },
+        find() { return cursor(); },
+      };
+      if (name === "tests") return { async countDocuments() { return 0; } };
+      return { async countDocuments() { return 0; } };
+    },
+  };
+  const token = await signToken(user, secret);
+  const response = await handleAdminApi(new Request("https://worker.test/api/admin/stats", {
+    headers: { Authorization: "Bearer " + token },
+  }), db, { JWT_SECRET: secret });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.newUsersThisWeek, 4);
+  assert.equal(body.attemptsThisWeek, 7);
+  assert.equal(seenPipelines.length, 2);
+  for (const pipeline of seenPipelines) {
+    assert.ok(pipeline[0].$addFields._createdAtDate.$convert);
+    assert.ok(pipeline[1].$match._createdAtDate.$gte instanceof Date);
+    assert.equal(pipeline[2].$count, "count");
+  }
+});
