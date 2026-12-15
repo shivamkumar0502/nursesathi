@@ -37,6 +37,11 @@ CORS_ORIGIN = "http://localhost:5173"
 name = "MONGODB_CONNECTION"
 class_name = "MongoDBConnection"
 
+# Cloudflare Workers Free plan requires SQLite-backed Durable Object classes.
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["MongoDBConnection"]
+
 [[env.staging.r2_buckets]]
 binding = "ASSETS"
 bucket_name = "nursesathi-assets-staging"
