@@ -95,6 +95,40 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
 });
 
 
+test("admin user search and pagination are executed by MongoDB", async () => {
+  const admin = { _id: 1, id: 1, role: "admin", is_blocked: false };
+  let countFilter, findFilter, skipValue, limitValue;
+  const cursor = {
+    sort(spec) { assert.deepEqual(spec, { _id: -1 }); return this; },
+    skip(value) { skipValue = value; return this; },
+    limit(value) { limitValue = value; return this; },
+    async toArray() { return [{ _id: 9, id: 9, name: "Nurse One", email: "nurse@example.com", role: "user" }]; },
+  };
+  const db = { collection(name) {
+    if (name !== "users") throw new Error("Unexpected collection: " + name);
+    return {
+      async findOne() { return admin; },
+      async countDocuments(filter) { countFilter = filter; return 21; },
+      find(filter) { findFilter = filter; return cursor; },
+    };
+  }};
+  const token = await signToken(admin, secret);
+  const response = await handleAdminApi(new Request("https://worker.test/api/admin/users?q=nurse&role=user&page=3&limit=5", {
+    headers: { Authorization: "Bearer " + token },
+  }), db, { JWT_SECRET: secret });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 21);
+  assert.equal(body.page, 3);
+  assert.equal(body.limit, 5);
+  assert.equal(body.users.length, 1);
+  assert.equal(skipValue, 10);
+  assert.equal(limitValue, 5);
+  assert.deepEqual(findFilter, countFilter);
+  assert.equal(findFilter.role, "user");
+  assert.deepEqual(findFilter.$and[0].$or.map((entry) => Object.keys(entry)[0]), ["name", "email", "phone"]);
+  assert.equal(findFilter.$and[0].$or[0].name.$regex, "nurse");
+});
 test("admin stats aggregate weekly counts without loading full user or attempt collections", async () => {
   const user = { _id: 1, id: 1, email: "admin@example.com", role: "admin", is_blocked: false };
   const seenPipelines = [];
