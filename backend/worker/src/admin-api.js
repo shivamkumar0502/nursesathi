@@ -188,16 +188,6 @@ export async function handleAdminApi(request,db,env) {
       users.find(filter).sort({_id:-1}).skip(skip).limit(limit).toArray(),
     ]);
     return json({users:rows.map(userDto),total,page,limit});
-  }");
-      const search={$regex:escaped,$options:"i"};
-      filter.$and=[...(filter.$and||[]),{$or:[{name:search},{email:search},{phone:search}]}];
-    }
-    const users=db.collection("users");
-    const [total,rows]=await Promise.all([
-      users.countDocuments(filter),
-      users.find(filter).sort({_id:-1}).skip(skip).limit(limit).toArray(),
-    ]);
-    return json({users:rows.map(userDto),total,page,limit});
   }
   if(path==="/api/admin/users" && method==="POST") {
     const b=await readBody(request);
