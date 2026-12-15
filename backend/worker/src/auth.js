@@ -1,4 +1,5 @@
 import scryptModule from "scrypt-js";
+import { pbkdf2 as nodePbkdf2 } from "node:crypto";
 
 const scrypt = scryptModule.scrypt;
 
@@ -58,10 +59,41 @@ export async function verifyPassword(password, stored) {
     if (value.includes(":") && !value.startsWith("pbkdf2-sha256:")) {
       return verifyLegacyScrypt(password, value);
     }
-    const [algorithm, rounds, saltText, hashText] = value.split(":");
-    if (algorithm !== "pbkdf2-sha256" || Number(rounds) !== ITERATIONS || !saltText || !hashText) return false;
+    const [algorithm, roundsText, saltText, hashText, extra] = value.split(":");
+    const rounds = Number(roundsText);
+    if (
+      algorithm !== "pbkdf2-sha256" ||
+      extra !== undefined ||
+      !Number.isSafeInteger(rounds) ||
+      rounds < 1 ||
+      rounds > 1_000_000 ||
+      !saltText ||
+      !hashText
+    ) return false;
+
+    const salt = decodeBase64url(saltText);
     const expected = decodeBase64url(hashText);
-    const actual = await derivePassword(password, decodeBase64url(saltText));
+    if (salt.length < 16 || expected.length !== 32) return false;
+
+    // Keep new hashes on the Workers-safe WebCrypto path. Older Express hashes
+    // may use 310,000 rounds, which exceeds the Workers WebCrypto limit; use
+    // the supported Node.js crypto PBKDF2 implementation for those hashes.
+    let actual;
+    if (rounds <= ITERATIONS) {
+      const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+      actual = new Uint8Array(await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt, iterations: rounds, hash: "SHA-256" },
+        material,
+        expected.length * 8,
+      ));
+    } else {
+      actual = await new Promise((resolve, reject) => {
+        nodePbkdf2(password, salt, rounds, expected.length, "sha256", (error, derived) => {
+          if (error) reject(error);
+          else resolve(new Uint8Array(derived));
+        });
+      });
+    }
     return constantTimeEqual(actual, expected);
   } catch {
     return false;
