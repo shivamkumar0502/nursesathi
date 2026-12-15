@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Video, FileText, Upload, Trash2, ExternalLink, ImagePlus, Crown } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
-import { post, put, del, uploadPdf, uploadImage, fileUrl, IMAGE_TYPES } from '../../lib/api';
+import { post, put, del, uploadPdf, uploadImage, fileUrl, openFile, IMAGE_TYPES } from '../../lib/api';
 import { Loader, ErrorBox, Empty } from '../../components/ui';
 import { Modal, Field, Toggle, ConfirmButton, PageTitle, Badge, useToast } from '../../components/admin/ui';
 
@@ -14,6 +14,7 @@ const blank = {
   status: 'recorded',
   videoUrl: '',
   pdfUrl: '',
+  pdfPreviewUrl: '',
   pdfName: '',
   thumbnailUrl: '',
   description: '',
@@ -53,7 +54,7 @@ function ClassForm({ initial, onClose, onSaved }) {
     setUploading(true);
     try {
       const uploaded = await uploadPdf(file);
-      setF((cur) => ({ ...cur, pdfUrl: uploaded.url, pdfName: uploaded.name }));
+      setF((cur) => ({ ...cur, pdfUrl: uploaded.url, pdfPreviewUrl: uploaded.previewUrl || '', pdfName: uploaded.name }));
       toast('Class PDF uploaded');
     } catch (e2) {
       setErr(e2.message);
@@ -251,17 +252,17 @@ function ClassForm({ initial, onClose, onSaved }) {
             <input
               className="input min-w-[180px] flex-1"
               value={f.pdfUrl}
-              onChange={(e) => setF({ ...f, pdfUrl: e.target.value, pdfName: f.pdfName || 'class-notes.pdf' })}
+              onChange={(e) => setF({ ...f, pdfUrl: e.target.value, pdfPreviewUrl: '', pdfName: f.pdfName || 'class-notes.pdf' })}
               placeholder="Uploaded PDF path or https://..."
             />
             {f.pdfUrl && (
               <>
-                <a href={fileUrl(f.pdfUrl)} target="_blank" rel="noreferrer" className="btn-light px-2.5 py-2 text-xs" title="View PDF">
+                <button type="button" onClick={() => openFile(f.pdfPreviewUrl || f.pdfUrl, { filename: f.pdfName || "class-notes.pdf" }).catch((e) => setErr(e.message))} className="btn-light px-2.5 py-2 text-xs" title="View PDF">
                   <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                </button>
                 <button
                   type="button"
-                  onClick={() => setF({ ...f, pdfUrl: '', pdfName: '' })}
+                  onClick={() => setF({ ...f, pdfUrl: '', pdfPreviewUrl: '', pdfName: '' })}
                   className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
                   aria-label="Remove PDF"
                 >

@@ -71,6 +71,55 @@ export function fileUrl(u) {
   return `${BASE}${u}`;
 }
 
+
+export async function openFile(url, { download = false, filename = 'document.pdf' } = {}) {
+  if (!url) throw new ApiError('File is not available.', 404);
+  if (url.startsWith("https://") || url.startsWith("http://")) {
+    const external = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!external) throw new ApiError('Your browser blocked the new tab. Allow pop-ups and try again.', 0);
+    return;
+  }
+  const target = `${BASE}${url}`;
+  const popup = download ? null : window.open('about:blank', '_blank');
+  const headers = { Accept: 'application/pdf, image/*, */*' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  try {
+    const response = await fetch(target, { headers, credentials: 'same-origin' });
+    if (!response.ok) {
+      let message = `Unable to open file (${response.status})`;
+      try { message = (await response.json()).error || message; } catch { /* non-JSON response */ }
+      throw new ApiError(message, response.status);
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    if (download) {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } else if (popup) {
+      popup.location.href = objectUrl;
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 5 * 60_000);
+    } else {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    }
+  } catch (error) {
+    popup?.close();
+    throw error;
+  }
+}
+
 export const uploadPdf = (file) => uploadFile(file, 'pdf', 'application/pdf');
 
 // Video thumbnails: JPG, PNG or WebP up to 2 MB.

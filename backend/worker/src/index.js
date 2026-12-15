@@ -1,7 +1,7 @@
 import { MongoDBConnection } from "./mongodb-connection.js";
 
 const API_PREFIX = "/api";
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = 27 * 1024 * 1024;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -26,7 +26,7 @@ function applyCors(response, request, env) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, Idempotency-Key");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, Idempotency-Key, X-Admin-Bootstrap-Secret");
     headers.set("Access-Control-Max-Age", "86400");
   }
 

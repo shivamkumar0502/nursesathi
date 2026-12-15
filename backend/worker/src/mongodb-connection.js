@@ -1,6 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { MongoClient } from "mongodb";
 import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
+import { handleTestApi } from "./test-api.js";
+import { handleContentApi } from "./content-api.js";
+import { handleAdminApi } from "./admin-api.js";
+import { handleFileApi } from "./file-api.js";
+import { handlePaymentApi } from "./payment-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -14,6 +19,18 @@ function json(data, status = 200) {
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
+}
+
+function normalizeUser(user) {
+  if (!user) return null;
+  return {
+    ...user,
+    _id: user._id ?? user.id,
+    passwordHash: user.passwordHash ?? user.password_hash,
+    isBlocked: user.isBlocked ?? user.is_blocked,
+    premiumUntil: user.premiumUntil ?? user.premium_until ?? 0,
+    createdAt: user.createdAt ?? user.created_at,
+  };
 }
 
 export class MongoDBConnection extends DurableObject {
@@ -41,7 +58,17 @@ export class MongoDBConnection extends DurableObject {
         .connect()
         .then(async () => {
           const db = this.client.db(this.env.MONGODB_DATABASE || "nursesathi");
-          await db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" });
+          await Promise.all([
+            db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" }),
+            db.collection("questions").createIndex({ test_id: 1, q_num: 1, _id: 1 }, { name: "questions_test_order" }),
+            db.collection("attempts").createIndex({ user_id: 1, created_at: -1, _id: -1 }, { name: "attempts_user_recent" }),
+            db.collection("attempts").createIndex({ test_id: 1 }, { name: "attempts_test" }),
+            db.collection("test_best").createIndex({ test_id: 1, user_id: 1 }, { unique: true, name: "test_best_student_unique" }),
+            db.collection("test_best").createIndex({ test_id: 1, score: -1, time_spent: 1 }, { name: "test_best_leaderboard" }),
+            db.collection("payments").createIndex({ order_id: 1 }, { unique: true, sparse: true, name: "payments_order_unique" }),
+            db.collection("payments").createIndex({ status: 1, _id: -1 }, { name: "payments_status_recent" }),
+            db.collection("payments").createIndex({ user_id: 1, order_id: 1 }, { name: "payments_owner_order" }),
+          ]);
           return db;
         })
         .catch((error) => {
@@ -80,7 +107,7 @@ export class MongoDBConnection extends DurableObject {
 
     if (name.length < 2 || name.length > 120) return json({ error: "Name must be between 2 and 120 characters." }, 400);
     if (!isValidEmail(email) || email.length > 190) return json({ error: "Enter a valid email address." }, 400);
-    if (password.length < 8 || password.length > 100) return json({ error: "Password must be between 8 and 100 characters." }, 400);
+    if (password.length < 6 || password.length > 100) return json({ error: "Password must be between 6 and 100 characters." }, 400);
     if (phone.length > 20 || state.length > 60) return json({ error: "Phone or state is too long." }, 400);
 
     const users = db.collection("users");
@@ -123,11 +150,24 @@ export class MongoDBConnection extends DurableObject {
       return json({ error: "Enter a valid email and password." }, 400);
     }
 
-    const user = await db.collection("users").findOne({ email });
-    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    const rawUser = await db.collection("users").findOne({ email });
+    const user = normalizeUser(rawUser);
+    const storedPassword = rawUser?.passwordHash ?? rawUser?.password_hash;
+    if (!user || !(await verifyPassword(password, storedPassword))) {
       return json({ error: "Wrong email or password." }, 401);
     }
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
+
+    // Upgrade a successfully verified legacy scrypt hash to the Worker PBKDF2 format.
+    // Keep the stable numeric _id and all migrated SQL fields untouched.
+    if (rawUser.password_hash && !rawUser.passwordHash) {
+      const passwordHash = await hashPassword(password);
+      await db.collection("users").updateOne(
+        { _id: rawUser._id },
+        { $set: { passwordHash, updatedAt: new Date() }, $unset: { password_hash: "" } },
+      );
+      user.passwordHash = passwordHash;
+    }
 
     const token = await signToken(user, this.env.JWT_SECRET);
     return json({ token, user: publicUser(user) });
@@ -139,10 +179,71 @@ export class MongoDBConnection extends DurableObject {
     const claims = await verifyToken(token, this.env.JWT_SECRET);
     if (!claims) return json({ error: "Please log in to continue." }, 401);
 
-    const user = await db.collection("users").findOne({ _id: claims.sub });
+    const rawId = claims.sub;
+    const numericId = /^\d+$/.test(String(rawId)) ? Number(rawId) : null;
+    const rawUser = await db.collection("users").findOne(
+      numericId === null ? { _id: rawId } : { $or: [{ _id: numericId }, { _id: rawId }, { id: numericId }] },
+    );
+    const user = normalizeUser(rawUser);
     if (!user) return json({ error: "Account not found." }, 401);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
     return json({ user: publicUser(user) });
+  }
+
+  async updateCurrentUser(request, db) {
+    const authorization = request.headers.get("Authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const claims = await verifyToken(token, this.env.JWT_SECRET);
+    if (!claims) return json({ error: "Please log in to continue." }, 401);
+
+    const rawId = claims.sub;
+    const numericId = /^\d+$/.test(String(rawId)) ? Number(rawId) : null;
+    const filter = numericId === null
+      ? { _id: rawId }
+      : { $or: [{ _id: numericId }, { _id: rawId }, { id: numericId }] };
+    const rawUser = await db.collection("users").findOne(filter);
+    const user = normalizeUser(rawUser);
+    if (!user) return json({ error: "Account not found." }, 401);
+    if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
+
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+    const patch = {};
+    if (body.name !== undefined) {
+      const name = String(body.name).trim();
+      if (name.length < 2 || name.length > 120) return json({ error: "Name must be between 2 and 120 characters." }, 400);
+      patch.name = name;
+    }
+    if (body.phone !== undefined) {
+      const phone = String(body.phone).trim();
+      if (phone.length > 20) return json({ error: "Phone is too long." }, 400);
+      patch.phone = phone;
+    }
+    if (body.state !== undefined) {
+      const state = String(body.state).trim();
+      if (state.length > 60) return json({ error: "State is too long." }, 400);
+      patch.state = state;
+    }
+    if (body.newPassword) {
+      const nextPassword = String(body.newPassword);
+      if (nextPassword.length < 6 || nextPassword.length > 100) {
+        return json({ error: "Password must be between 6 and 100 characters." }, 400);
+      }
+      const currentPassword = String(body.currentPassword || "");
+      const storedPassword = rawUser.passwordHash ?? rawUser.password_hash;
+      if (!(await verifyPassword(currentPassword, storedPassword))) {
+        return json({ error: "Current password is wrong." }, 400);
+      }
+      patch.passwordHash = await hashPassword(nextPassword);
+    }
+    if (Object.keys(patch).length) {
+      patch.updatedAt = new Date();
+      const update = { $set: patch };
+      if (patch.passwordHash && rawUser.password_hash) update.$unset = { password_hash: "" };
+      await db.collection("users").updateOne({ _id: rawUser._id }, update);
+    }
+    const fresh = normalizeUser(await db.collection("users").findOne({ _id: rawUser._id }));
+    return json({ user: publicUser(fresh) });
   }
 
   async fetch(request) {
@@ -156,6 +257,22 @@ export class MongoDBConnection extends DurableObject {
         await db.command({ ping: 1 });
         return json({ ok: true, service: "nursesathi-api", database: "connected", timestamp: new Date().toISOString() });
       }
+
+      const testApiResponse = await handleTestApi(request, db, this.env);
+      if (testApiResponse) return testApiResponse;
+
+      const contentApiResponse = await handleContentApi(request, db, this.env);
+      if (contentApiResponse) return contentApiResponse;
+
+      const fileApiResponse = await handleFileApi(request, db, this.env);
+      if (fileApiResponse) return fileApiResponse;
+
+      const paymentApiResponse = await handlePaymentApi(request, db, this.env, this.client);
+      if (paymentApiResponse) return paymentApiResponse;
+
+
+      const adminApiResponse = await handleAdminApi(request, db, this.env);
+      if (adminApiResponse) return adminApiResponse;
 
       if (request.method === "POST" && path === "/api/auth/register") {
         if (!this.env.JWT_SECRET || this.env.JWT_SECRET.length < 32) {
@@ -172,6 +289,7 @@ export class MongoDBConnection extends DurableObject {
       }
 
       if (request.method === "GET" && path === "/api/auth/me") return this.currentUser(request, db);
+      if (request.method === "PUT" && path === "/api/auth/me") return this.updateCurrentUser(request, db);
 
       return json({ error: "Route not found", code: "NOT_FOUND" }, 404);
     } catch (error) {

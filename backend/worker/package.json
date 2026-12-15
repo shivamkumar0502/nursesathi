@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node scripts/check-syntax.mjs",
+    "test": "node --test"
   },
   "dependencies": {
-    "mongodb": "^7.9.0"
+    "mongodb": "^7.9.0",
+    "scrypt-js": "^3.0.1"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
