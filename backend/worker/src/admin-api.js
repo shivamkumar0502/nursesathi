@@ -1,4 +1,4 @@
-import { verifyToken, hashPassword } from "./auth.js";
+import { authenticateRequest, hashPassword } from "./auth.js";
 import { DEFAULT_SITE } from "./content-api.js";
 import { signedR2Url } from "./file-api.js";
 
@@ -21,6 +21,9 @@ const userDto = (u) => ({
   premiumUntil: (u.premium_until ?? u.premiumUntil) ? new Date(Number(u.premium_until ?? u.premiumUntil)).toISOString() : null,
   isPremium: Number(u.premium_until ?? u.premiumUntil ?? 0) > Date.now() || u.role === "admin",
   createdAt: u.created_at ?? u.createdAt,
+  hasActiveDevice: Boolean(u.activeSessionId),
+  activeDeviceSince: u.activeSessionCreatedAt ?? null,
+  activeDeviceLabel: String(u.activeSessionUserAgent || "").slice(0, 120),
 });
 const testDto = (t, questionCount = 0, attemptsCount = 0) => ({
   id: idOf(t), slug: t.slug, title: t.title, examType: t.exam_type, kind: t.kind,
@@ -78,15 +81,12 @@ async function nextId(db, collectionName) {
   return counter.value;
 }
 async function requireAdmin(request,db,secret) {
-  const h = request.headers.get("Authorization") || "";
-  const claims = await verifyToken(h.startsWith("Bearer ") ? h.slice(7) : "",secret);
-  if (!claims) return {response:json({error:"Please log in to continue."},401)};
-  const raw=String(claims.sub), n=/^\d+$/.test(raw)?Number(raw):null;
-  const user=await db.collection("users").findOne(n===null?{_id:raw}:{$or:[{_id:n},{id:n},{_id:raw}]});
-  if (!user) return {response:json({error:"Account not found."},401)};
-  if (bool(user.is_blocked ?? user.isBlocked)) return {response:json({error:"Your account is blocked. Contact the admin."},403)};
-  if (user.role!=="admin") return {response:json({error:"Admin access only."},403)};
-  return {user:{...user,id:idOf(user)}};
+  const auth = await authenticateRequest(request, db, secret);
+  if (!auth) return { response: json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401) };
+  const user = auth.user;
+  if (bool(user.is_blocked ?? user.isBlocked)) return { response: json({ error: "Your account is blocked. Contact the admin." }, 403) };
+  if (user.role !== "admin") return { response: json({ error: "Admin access only." }, 403) };
+  return { user: { ...user, id: idOf(user) } };
 }
 async function findTest(db,id) {
   const n=Number(id);
@@ -105,13 +105,11 @@ async function bootstrapAdmin(request,db,env) {
   for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]||0)^(b[i]||0);
   if(diff!==0)return json({error:"Invalid bootstrap credentials."},403);
 
-  const authHeader=request.headers.get("Authorization")||"";
-  const claims=await verifyToken(authHeader.startsWith("Bearer ")?authHeader.slice(7):"",env.JWT_SECRET);
-  if(!claims)return json({error:"Please log in to continue."},401);
-  const raw=String(claims.sub),n=/^\d+$/.test(raw)?Number(raw):null;
-  const filter=n===null?{_id:raw}:{$or:[{_id:n},{id:n},{_id:raw}]};
-  const users=db.collection("users"),account=await users.findOne(filter);
-  if(!account)return json({error:"Account not found."},401);
+  const auth=await authenticateRequest(request,db,env.JWT_SECRET);
+  if(!auth)return json({error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"},401);
+  const account=auth.user;
+  const filter={_id:account._id};
+  const users=db.collection("users");
   if(bool(account.is_blocked??account.isBlocked))return json({error:"Your account is blocked. Contact the admin."},403);
   if(String(account.email||"").trim().toLowerCase()!==expectedEmail)
     return json({error:"This account is not authorized for admin bootstrap."},403);
@@ -201,6 +199,21 @@ export async function handleAdminApi(request,db,env) {
     await db.collection("users").insertOne(doc);
     return json({user:userDto(doc)},201);
   }
+  const resetDeviceMatch=path.match(/^\/api\/admin\/users\/(\d+)\/reset-device$/);
+  if(resetDeviceMatch && method==="POST") {
+    const targetId=Number(resetDeviceMatch[1]), target=await db.collection("users").findOne(idFilter(targetId));
+    if(!target)return json({error:"User not found."},404);
+    await db.collection("users").updateOne(idFilter(targetId),{
+      $unset:{activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""},
+      $set:{updated_at:new Date(),device_reset_at:new Date(),device_reset_by:idOf(user)},
+    });
+    await db.collection("audit_logs").insertOne({
+      _id:crypto.randomUUID(),action:"admin_device_reset",actor_user_id:idOf(user),
+      target_user_id:idOf(target),created_at:new Date(),
+    });
+    return json({ok:true,message:"Device access reset. The student must log in again."});
+  }
+
   const userMatch=path.match(/^\/api\/admin\/users\/(\d+)$/);
   if(userMatch && method==="PATCH") {
     const id=Number(userMatch[1]), b=await readBody(request);
