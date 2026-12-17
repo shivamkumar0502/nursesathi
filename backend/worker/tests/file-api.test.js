@@ -30,12 +30,12 @@ test("admin PDF upload validates signature and stores privately in R2",async()=>
   assert.equal(stored.size,1);
 });
 test("PDF upload rejects invalid file content",async()=>{
-  const {bucket,db}=setup(),token=await signToken(adminUser,secret);
+  const {bucket,db}=setup(),token=await signToken(adminUser,secret,"admin-session");
   const response=await handleFileApi(new Request("https://worker.test/api/admin/uploads/pdf",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/pdf"},body:"not a pdf"}),db,{JWT_SECRET:secret,ASSETS:bucket});
   assert.equal(response.status,400);
 });
 test("image upload detects actual JPG, PNG or WebP bytes",async()=>{
-  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret);
+  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret,"admin-session");
   const bytes=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
   const response=await handleFileApi(new Request("https://worker.test/api/admin/uploads/image?filename=thumb.png",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"image/png"},body:bytes}),db,{JWT_SECRET:secret,ASSETS:bucket});
   const result=await response.json();
