@@ -113,7 +113,7 @@ New registrations require passwords of at least 8 characters. Existing migrated 
 
 - `GET /api/payments/plans`, authenticated `POST /api/payments/order`, `POST /api/payments/verify`, and signed `POST /api/payments/webhook` are handled by the Worker payment module.
 - Payment verification and webhook delivery use a MongoDB transaction to mark an order paid and extend Premium once. The payment order ID has a unique sparse index.
-- Razorpay credentials are server-only Worker secrets. Checkout is disabled when credentials are missing.
+- Razorpay credentials are server-only Worker secrets. Checkout is disabled when credentials are missing; the Premium modal now explains that online payment is temporarily unavailable instead of silently hiding the payment section. The Premium WhatsApp contact is independently configurable as `premiumWhatsapp` in Admin → Site settings, defaulting to `9528934865`; the general call helpline remains separate.
 - Admin PDF/image uploads use the `ASSETS` R2 binding. PDF objects are private and delivered through short-lived account-bound signed URLs; entitlement is checked again at delivery time. Images are public immutable assets.
 - Configure a separate `FILE_SIGNING_SECRET` (at least 32 random characters). If it is absent, the Worker currently falls back to `JWT_SECRET`; setting the separate secret is recommended so file-link signing can be rotated independently.
 
