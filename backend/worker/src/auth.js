@@ -147,7 +147,7 @@ export async function authenticateRequest(request, db, secret) {
   if (!claims?.sid) return null;
 
   const raw = String(claims.sub);
-  const numeric = /^\\d+$/.test(raw) ? Number(raw) : null;
+  const numeric = /^\d+$/.test(raw) ? Number(raw) : null;
   const filter = numeric === null
     ? { _id: raw }
     : { $or: [{ _id: numeric }, { _id: raw }, { id: numeric }] };
