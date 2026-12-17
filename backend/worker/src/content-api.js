@@ -1,4 +1,4 @@
-import { verifyToken } from "./auth.js";
+import { authenticateRequest } from "./auth.js";
 import { signedR2Url } from "./file-api.js";
 
 const headers = { "content-type": "application/json; charset=utf-8" };
@@ -13,16 +13,10 @@ const idOf = (doc) => doc?._id ?? doc?.id;
 const hasPremium = (u) => u?.role === "admin" || Number(u?.premiumUntil ?? u?.premium_until ?? 0) > Date.now();
 
 async function optionalUser(request, db, secret) {
-  const h = request.headers.get("Authorization") || "";
-  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
-  const claims = await verifyToken(token, secret);
-  if (!claims) return null;
-  const raw = String(claims.sub);
-  const n = /^\d+$/.test(raw) ? Number(raw) : null;
-  const user = await db.collection("users").findOne(n === null
-    ? { _id: raw }
-    : { $or: [{ _id: n }, { _id: raw }, { id: n }] });
-  if (!user || bool(user.is_blocked ?? user.isBlocked)) return null;
+  const auth = await authenticateRequest(request, db, secret);
+  if (!auth) return null;
+  const user = auth.user;
+  if (bool(user.is_blocked ?? user.isBlocked)) return null;
   return { ...user, id: idOf(user), premiumUntil: user.premiumUntil ?? user.premium_until ?? 0 };
 }
 
