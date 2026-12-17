@@ -175,3 +175,35 @@ test("admin stats aggregate weekly counts without loading full user or attempt c
     assert.equal(pipeline[2].$count, "count");
   }
 });
+
+test("admin can reset a UUID user's active device and the action is audited", async () => {
+  const admin = { _id: 1, id: 1, role: "admin", is_blocked: false, activeSessionId: "admin-session" };
+  const student = { _id: "student-uuid", id: "student-uuid", role: "user", activeSessionId: "student-session" };
+  const audit = [];
+  const db = { collection(name) {
+    if (name === "users") return {
+      async findOne(filter) {
+        if (filter?.$or) return admin;
+        if (filter?._id === student._id) return student;
+        return null;
+      },
+      async updateOne(filter, update) {
+        assert.equal(filter._id, student._id);
+        for (const key of Object.keys(update.$unset || {})) delete student[key];
+        Object.assign(student, update.$set || {});
+        return { matchedCount: 1 };
+      },
+    };
+    if (name === "audit_logs") return { async insertOne(row) { audit.push(row); } };
+    throw new Error("Unexpected collection: " + name);
+  }};
+  const token = await signToken(admin, secret, "admin-session");
+  const response = await handleAdminApi(new Request("https://worker.test/api/admin/users/student-uuid/reset-device", {
+    method: "POST", headers: { Authorization: "Bearer " + token },
+  }), db, { JWT_SECRET: secret });
+  assert.equal(response.status, 200);
+  assert.equal(student.activeSessionId, undefined);
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].action, "admin_device_reset");
+  assert.equal(audit[0].target_user_id, "student-uuid");
+});
