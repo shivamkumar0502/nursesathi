@@ -235,7 +235,7 @@ export async function handleAdminApi(request,db,env) {
     if(b.role!==undefined){if(!["user","admin"].includes(b.role))return json({error:"Invalid role."},400);patch.role=b.role;}
     if(b.isBlocked!==undefined){if(typeof b.isBlocked!=="boolean")return json({error:"isBlocked must be boolean."},400);patch.is_blocked=b.isBlocked;}
     if(b.name!==undefined){if(!text(b.name,120,2))return json({error:"Invalid name."},400);patch.name=b.name.trim();}
-    if(b.newPassword!==undefined){if(!text(b.newPassword,100,6))return json({error:"Invalid password."},400);patch.password_hash=await hashPassword(b.newPassword);}
+    if(b.newPassword!==undefined){if(!text(b.newPassword,100,6))return json({error:"Invalid password."},400);patch.passwordHash=await hashPassword(b.newPassword);}
     if(b.premiumDays!==undefined){
       if(!Number.isInteger(b.premiumDays)||b.premiumDays<0||b.premiumDays>3650)return json({error:"Invalid premiumDays."},400);
       const current=await db.collection("users").findOne(idFilter(id));
@@ -248,6 +248,7 @@ export async function handleAdminApi(request,db,env) {
     // Blocking, password changes and role changes revoke every previously issued session.
     if(b.isBlocked===true||b.newPassword!==undefined||b.role!==undefined) {
       updateDoc.$unset={activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""};
+      if(b.newPassword!==undefined) updateDoc.$unset.password_hash="";
     }
     const result=await db.collection("users").updateOne(idFilter(id),updateDoc);
     if(!result.matchedCount)return json({error:"User not found."},404);
