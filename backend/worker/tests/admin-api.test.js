@@ -78,7 +78,7 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
       },
       async countDocuments(){return promoted?1:0;},
       async updateOne(filter,update){
-        assert.ok(filter.$or.some(x=>x._id===2));
+        assert.equal(filter._id, 2);
         promoted=true;user.role=update.$set.role;return{matchedCount:1};
       },
     };
