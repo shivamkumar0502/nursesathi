@@ -49,6 +49,7 @@ test("serves site settings with safe defaults when no settings row exists", asyn
   assert.equal(response.status, 200);
   assert.equal(result.site.brandName, "NURSE");
   assert.ok(Array.isArray(result.site.premiumPlans));
+  assert.equal(result.site.premiumWhatsapp, "9528934865");
 });
 
 test("serves published notes and hides premium note content from anonymous visitors", async () => {
