@@ -1,4 +1,4 @@
-import { verifyToken } from "./auth.js";
+import { authenticateRequest } from "./auth.js";
 
 const headers = { "content-type": "application/json; charset=utf-8" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -55,14 +55,10 @@ async function findTest(db, value) {
   return db.collection("tests").findOne(filter);
 }
 async function authUser(request, db, secret, optional = false) {
-  const header = request.headers.get("Authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const claims = await verifyToken(token, secret);
-  if (!claims) return optional ? null : false;
-  const raw = String(claims.sub);
-  const n = /^\d+$/.test(raw) ? Number(raw) : null;
-  const user = await db.collection("users").findOne(n === null ? { _id: raw } : { $or: [{ _id: n }, { id: n }, { _id: raw }] });
-  if (!user || bool(user.is_blocked ?? user.isBlocked)) return optional ? null : false;
+  const auth = await authenticateRequest(request, db, secret);
+  if (!auth) return optional ? null : false;
+  const user = auth.user;
+  if (bool(user.is_blocked ?? user.isBlocked)) return optional ? null : false;
   return { ...user, id: idOf(user), premiumUntil: user.premiumUntil ?? user.premium_until ?? 0 };
 }
 async function rankStats(db, testId, userId, score, timeSpent) {
