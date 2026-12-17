@@ -65,7 +65,7 @@ test("creates a Razorpay order and persists the selected plan for the authentica
 });
 
 test("rejects payment verification for an order owned by another account",async()=>{
-  const user={_id:8,id:8,email:"student@example.com",role:"user"};
+  const user={_id:8,id:8,email:"student@example.com",role:"user",activeSessionId:"payment-session"};
   const token=await signToken(user,secret,"payment-session");
   const db=fakeDb({users:[user],payments:[{_id:"p1",user_id:7,order_id:"order_1",status:"created"}]});
   const response=await handlePaymentApi(new Request("https://worker.test/api/payments/verify",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({razorpay_order_id:"order_1",razorpay_payment_id:"pay_1",razorpay_signature:"fake"})}),db,{JWT_SECRET:secret,RAZORPAY_KEY_ID:"key",RAZORPAY_KEY_SECRET:"secret"},null);
