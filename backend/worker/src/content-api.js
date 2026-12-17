@@ -116,6 +116,7 @@ export const DEFAULT_SITE = {
   premiumBenefits: ["All Premium video lectures", "All Premium test series", "Premium notes and class PDFs"],
   premiumHowTo: "Want to pay another way? Call or WhatsApp the helpline. Your Premium is turned on within a few hours.",
   helpline: "8290712098",
+  premiumWhatsapp: "9528934865",
 };
 
 export async function handleContentApi(request, db, env) {
