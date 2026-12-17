@@ -16,8 +16,8 @@ test("admin APIs reject requests without a bearer token", async () => {
   assert.equal((await response.json()).error, "Please log in to continue.");
 });
 test("admin APIs reject authenticated non-admin users", async () => {
-  const user = { _id: 17, id: 17, role: "user", is_blocked: 0 };
-  const token = await signToken(user, secret);
+  const user = { _id: 17, id: 17, role: "user", is_blocked: 0, activeSessionId: "test-session" };
+  const token = await signToken(user, secret, "test-session");
   const response = await handleAdminApi(new Request("https://worker.test/api/admin/stats", {
     headers: { Authorization: "Bearer " + token },
   }), fakeDb(user), { JWT_SECRET: secret });
@@ -31,7 +31,7 @@ test("admin handler leaves non-admin paths to other route handlers", async () =>
 
 
 test("bootstrap promotes only the configured authenticated account and is one-time", async () => {
-  const user = { _id: 2, id: 2, email: "admin@example.com", role: "user", is_blocked: false };
+  const user = { _id: 2, id: 2, email: "admin@example.com", role: "user", is_blocked: false, activeSessionId: "test-session" };
   let lockCreated = false;
   const db = { collection(name) {
     if(name==="users") return {
@@ -55,7 +55,7 @@ test("bootstrap promotes only the configured authenticated account and is one-ti
 });
 
 test("bootstrap rejects a mismatched email and invalid bootstrap secret", async () => {
-  const user={_id:3,id:3,email:"student@example.com",role:"user"};
+  const user={_id:3,id:3,email:"student@example.com",role:"user",activeSessionId:"test-session"};
   const db={collection(name){if(name==="users")return{async findOne(){return user;},async countDocuments(){return 0;}};throw new Error("Unexpected collection: "+name);}};
   const token=await signToken(user,secret);
   const env={JWT_SECRET:secret,ADMIN_BOOTSTRAP_EMAIL:"admin@example.com",ADMIN_BOOTSTRAP_SECRET:"bootstrap-secret-at-least-32-characters"};
@@ -67,7 +67,7 @@ test("bootstrap rejects a mismatched email and invalid bootstrap secret", async 
 
 
 test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
-  const user={_id:2,id:2,email:"admin@example.com",role:"user",is_blocked:false};
+  const user={_id:2,id:2,email:"admin@example.com",role:"user",is_blocked:false,activeSessionId:"test-session"};
   let promoted=false;
   const db={collection(name){
     if(name==="users")return{
@@ -96,7 +96,7 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
 
 
 test("admin user search and pagination are executed by MongoDB", async () => {
-  const admin = { _id: 1, id: 1, role: "admin", is_blocked: false };
+  const admin = { _id: 1, id: 1, role: "admin", is_blocked: false, activeSessionId: "admin-session" };
   let countFilter, findFilter, skipValue, limitValue;
   const cursor = {
     sort(spec) { assert.deepEqual(spec, { _id: -1 }); return this; },
@@ -112,7 +112,7 @@ test("admin user search and pagination are executed by MongoDB", async () => {
       find(filter) { findFilter = filter; return cursor; },
     };
   }};
-  const token = await signToken(admin, secret);
+  const token = await signToken(admin, secret, "admin-session");
   const response = await handleAdminApi(new Request("https://worker.test/api/admin/users?q=nurse&role=user&page=3&limit=5", {
     headers: { Authorization: "Bearer " + token },
   }), db, { JWT_SECRET: secret });
@@ -130,7 +130,7 @@ test("admin user search and pagination are executed by MongoDB", async () => {
   assert.equal(findFilter.$and[0].$or[0].name.$regex, "nurse");
 });
 test("admin stats aggregate weekly counts without loading full user or attempt collections", async () => {
-  const user = { _id: 1, id: 1, email: "admin@example.com", role: "admin", is_blocked: false };
+  const user = { _id: 1, id: 1, email: "admin@example.com", role: "admin", is_blocked: false, activeSessionId: "test-session" };
   const seenPipelines = [];
   const cursor = (rows = []) => ({
     sort() { return this; },
