@@ -72,7 +72,7 @@ test("private PDF links are bound to the issuing account",async()=>{
 });
 
 test("private PDF delivery rechecks Premium entitlement at download time",async()=>{
-  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false};
+  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false,activeSessionId:"student-session"};
   const key="pdfs/premium-expiry.pdf",note={_id:9,pdf_url:"r2://"+key,is_free:false};
   const {bucket,db}=setup({users:[student],notes:[note]});
   await bucket.put(key,new TextEncoder().encode("%PDF-1.7\\nprivate"),{httpMetadata:{contentType:"application/pdf"}});
