@@ -138,6 +138,24 @@ export async function verifyToken(token, secret) {
   }
 }
 
+// Every authenticated request must carry the session id that is currently active on the user.
+// A successful login on another browser atomically replaces this id and invalidates old JWTs.
+export async function authenticateRequest(request, db, secret) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const claims = await verifyToken(token, secret);
+  if (!claims?.sid) return null;
+
+  const raw = String(claims.sub);
+  const numeric = /^\\d+$/.test(raw) ? Number(raw) : null;
+  const filter = numeric === null
+    ? { _id: raw }
+    : { $or: [{ _id: numeric }, { _id: raw }, { id: numeric }] };
+  const user = await db.collection("users").findOne(filter);
+  if (!user || user.activeSessionId !== claims.sid) return null;
+  return { claims, user };
+}
+
 export function publicUser(user) {
   return {
     id: user._id ?? user.id,
