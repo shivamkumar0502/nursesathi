@@ -96,10 +96,10 @@ private PDF access, admin actions and Razorpay test-mode payment verification.
 The Worker currently has MongoDB-native handlers for the following API areas:
 
 - Health: `GET /api/health`.
-- Authentication/profile: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`. New passwords use PBKDF2-SHA-256; legacy Express scrypt hashes are verified and upgraded after successful login.
+- Authentication/profile: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/me`. New passwords use PBKDF2-SHA-256; legacy Express scrypt hashes are verified and upgraded after successful login. Each successful login replaces the account active-session ID; every protected endpoint checks that ID, so the previous browser is signed out on its next API request.
 - Tests/results: `GET /api/tests`, `GET /api/tests/:id`, `GET /api/tests/:id/questions`, `POST /api/tests/:id/submit`, `GET /api/tests/:id/leaderboard`, `GET /api/me/attempts`, `GET /api/attempts/:id`.
 - Public content: `GET /api/settings`, `GET /api/notes`, `GET /api/classes`, `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/notifications`, `POST /api/notifications/seen`.
-- Admin: dashboard stats; user, test, question, note, class, job and notification management; attempts; site settings; exam categories; payments ledger; and one-time admin bootstrap.
+- Admin: dashboard stats; user, test, question, note, class, job and notification management; attempts; site settings; exam categories; payments ledger; one-time admin bootstrap; and `POST /api/admin/users/:id/reset-device` to revoke a student active session. Device reset is admin-only and recorded in `audit_logs`.
 - Files: `POST /api/admin/uploads/pdf`, `POST /api/admin/uploads/image`, and authenticated/signed `GET /api/files/:key` delivery through R2.
 - Payments: `GET /api/payments/plans`, authenticated `POST /api/payments/order`, authenticated `POST /api/payments/verify`, and signed `POST /api/payments/webhook`.
 
