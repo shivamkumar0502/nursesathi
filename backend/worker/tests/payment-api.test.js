@@ -31,8 +31,8 @@ test("payment order requires authentication",async()=>{
   assert.equal((await response.json()).error,"Please log in to continue.");
 });
 test("payment order does not call Razorpay when credentials are missing",async()=>{
-  const user={_id:7,id:7,email:"student@example.com",role:"user",name:"Student"};
-  const token=await signToken(user,secret);
+  const user={_id:7,id:7,email:"student@example.com",role:"user",name:"Student",activeSessionId:"payment-session"};
+  const token=await signToken(user,secret,"payment-session");
   const db=fakeDb({users:[user],settings:[{key:"site",value:{premiumPlans:[{id:"3m",name:"3 Months",days:90,price:299}]}}]});
   const response=await handlePaymentApi(new Request("https://worker.test/api/payments/order",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({planId:"3m"})}),db,{JWT_SECRET:secret});
   assert.equal(response.status,400);
@@ -46,7 +46,7 @@ test("Razorpay webhook rejects invalid signatures",async()=>{
 
 
 test("creates a Razorpay order and persists the selected plan for the authenticated owner",async()=>{
-  const user={_id:7,id:7,email:"student@example.com",name:"Student",phone:"9999999999",role:"user"};
+  const user={_id:7,id:7,email:"student@example.com",name:"Student",phone:"9999999999",role:"user",activeSessionId:"payment-session"};
   const token=await signToken(user,secret);
   const data={users:[user],settings:[{key:"site",value:{brandName:"Nurse",brandHighlight:"Sathi",premiumPlans:[{id:"3m",name:"3 Months",days:90,price:299}]}}],payments:[]};
   const db=fakeDb(data);
@@ -82,7 +82,7 @@ function transactionClient(){
   return {startSession(){return {async withTransaction(fn){return fn();},async endSession(){}};}};
 }
 test("verified payment grants Premium once and is safe to retry",async()=>{
-  const user={_id:7,id:7,email:"student@example.com",name:"Student",role:"user",premium_until:0};
+  const user={_id:7,id:7,email:"student@example.com",name:"Student",role:"user",premium_until:0,activeSessionId:"payment-session"};
   const payment={_id:"p1",user_id:7,plan_id:"3m",plan_name:"3 Months",days:90,amount:29900,order_id:"order_paid_1",status:"created"};
   const data={users:[user],payments:[payment]};
   const db=fakeDb(data),token=await signToken(user,secret),keySecret="razorpay-live-secret";
