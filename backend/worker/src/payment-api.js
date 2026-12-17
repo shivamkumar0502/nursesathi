@@ -23,7 +23,7 @@ function cleanPlans(list){
 function parse(value,fallback){if(value===undefined||value===null||value==="")return fallback;if(typeof value!=="string")return value;try{return JSON.parse(value)}catch{return fallback}}
 async function currentUser(request,db,secret){
   const auth=await authenticateRequest(request,db,secret);
-  if(!auth)return {response:json({error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"},401)};
+  if(!auth){const hasToken=(request.headers.get("Authorization")||"").startsWith("Bearer ");return {response:json(hasToken?{error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"}:{error:"Please log in to continue.",code:"UNAUTHENTICATED"},401)}};
   const user=auth.user;
   if(user.is_blocked===true||user.is_blocked===1||user.isBlocked===true)return {response:json({error:"Your account is blocked. Contact the admin."},403)};
   return {user:{...user,id:user._id??user.id}};
