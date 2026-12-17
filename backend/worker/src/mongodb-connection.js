@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { MongoClient } from "mongodb";
-import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "./auth.js";
+import { authenticateRequest, hashPassword, publicUser, signToken, verifyPassword } from "./auth.js";
 import { handleTestApi } from "./test-api.js";
 import { handleContentApi } from "./content-api.js";
 import { handleAdminApi } from "./admin-api.js";
@@ -124,6 +124,9 @@ export class MongoDBConnection extends DurableObject {
       role: "user",
       isBlocked: false,
       premiumUntil: 0,
+      activeSessionId: crypto.randomUUID(),
+      activeSessionCreatedAt: new Date(),
+      activeSessionUserAgent: String(request.headers.get("User-Agent") || "").slice(0, 300),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -135,7 +138,7 @@ export class MongoDBConnection extends DurableObject {
       throw error;
     }
 
-    const token = await signToken(user, this.env.JWT_SECRET);
+    const token = await signToken(user, this.env.JWT_SECRET, user.activeSessionId);
     return json({ token, user: publicUser(user) }, 201);
   }
 
@@ -169,41 +172,47 @@ export class MongoDBConnection extends DurableObject {
       user.passwordHash = passwordHash;
     }
 
-    const token = await signToken(user, this.env.JWT_SECRET);
+    // A new successful login replaces the only active session for this account.
+    const sessionId = crypto.randomUUID();
+    const sessionCreatedAt = new Date();
+    await db.collection("users").updateOne(
+      { _id: rawUser._id },
+      { $set: {
+        activeSessionId: sessionId,
+        activeSessionCreatedAt: sessionCreatedAt,
+        activeSessionUserAgent: String(request.headers.get("User-Agent") || "").slice(0, 300),
+        updatedAt: sessionCreatedAt,
+      } },
+    );
+    user.activeSessionId = sessionId;
+    const token = await signToken(user, this.env.JWT_SECRET, sessionId);
     return json({ token, user: publicUser(user) });
   }
 
   async currentUser(request, db) {
-    const authorization = request.headers.get("Authorization") || "";
-    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-    const claims = await verifyToken(token, this.env.JWT_SECRET);
-    if (!claims) return json({ error: "Please log in to continue." }, 401);
-
-    const rawId = claims.sub;
-    const numericId = /^\d+$/.test(String(rawId)) ? Number(rawId) : null;
-    const rawUser = await db.collection("users").findOne(
-      numericId === null ? { _id: rawId } : { $or: [{ _id: numericId }, { _id: rawId }, { id: numericId }] },
-    );
-    const user = normalizeUser(rawUser);
-    if (!user) return json({ error: "Account not found." }, 401);
+    const auth = await authenticateRequest(request, db, this.env.JWT_SECRET);
+    if (!auth) return json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401);
+    const user = normalizeUser(auth.user);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
     return json({ user: publicUser(user) });
   }
 
-  async updateCurrentUser(request, db) {
-    const authorization = request.headers.get("Authorization") || "";
-    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-    const claims = await verifyToken(token, this.env.JWT_SECRET);
-    if (!claims) return json({ error: "Please log in to continue." }, 401);
+  async logout(request, db) {
+    const auth = await authenticateRequest(request, db, this.env.JWT_SECRET);
+    if (auth) {
+      await db.collection("users").updateOne(
+        { _id: auth.user._id, activeSessionId: auth.claims.sid },
+        { $unset: { activeSessionId: "", activeSessionCreatedAt: "", activeSessionUserAgent: "" }, $set: { updatedAt: new Date() } },
+      );
+    }
+    return json({ ok: true });
+  }
 
-    const rawId = claims.sub;
-    const numericId = /^\d+$/.test(String(rawId)) ? Number(rawId) : null;
-    const filter = numericId === null
-      ? { _id: rawId }
-      : { $or: [{ _id: numericId }, { _id: rawId }, { id: numericId }] };
-    const rawUser = await db.collection("users").findOne(filter);
+  async updateCurrentUser(request, db) {
+    const auth = await authenticateRequest(request, db, this.env.JWT_SECRET);
+    if (!auth) return json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401);
+    const rawUser = auth.user;
     const user = normalizeUser(rawUser);
-    if (!user) return json({ error: "Account not found." }, 401);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
 
     let body;
@@ -288,6 +297,7 @@ export class MongoDBConnection extends DurableObject {
         return this.login(request, db);
       }
 
+      if (request.method === "POST" && path === "/api/auth/logout") return this.logout(request, db);
       if (request.method === "GET" && path === "/api/auth/me") return this.currentUser(request, db);
       if (request.method === "PUT" && path === "/api/auth/me") return this.updateCurrentUser(request, db);
 
