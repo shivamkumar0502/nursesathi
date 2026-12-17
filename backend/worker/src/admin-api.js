@@ -82,7 +82,14 @@ async function nextId(db, collectionName) {
 }
 async function requireAdmin(request,db,secret) {
   const auth = await authenticateRequest(request, db, secret);
-  if (!auth) return { response: json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401) };
+  if (!auth) {
+    const hasToken = (request.headers.get("Authorization") || "").startsWith("Bearer ");
+    return { response: json(
+      hasToken ? { error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }
+        : { error: "Please log in to continue.", code: "UNAUTHENTICATED" },
+      401,
+    ) };
+  }
   const user = auth.user;
   if (bool(user.is_blocked ?? user.isBlocked)) return { response: json({ error: "Your account is blocked. Contact the admin." }, 403) };
   if (user.role !== "admin") return { response: json({ error: "Admin access only." }, 403) };
@@ -106,7 +113,10 @@ async function bootstrapAdmin(request,db,env) {
   if(diff!==0)return json({error:"Invalid bootstrap credentials."},403);
 
   const auth=await authenticateRequest(request,db,env.JWT_SECRET);
-  if(!auth)return json({error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"},401);
+  if(!auth) {
+    const hasToken=(request.headers.get("Authorization")||"").startsWith("Bearer ");
+    return json(hasToken?{error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"}:{error:"Please log in to continue.",code:"UNAUTHENTICATED"},401);
+  }
   const account=auth.user;
   const filter={_id:account._id};
   const users=db.collection("users");
