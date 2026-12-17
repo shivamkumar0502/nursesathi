@@ -202,7 +202,8 @@ export async function handleAdminApi(request,db,env) {
   const resetDeviceMatch=path.match(/^\/api\/admin\/users\/([^/]+)\/reset-device$/);
   if(resetDeviceMatch && method==="POST") {
     const rawTargetId=decodeURIComponent(resetDeviceMatch[1]);
-    const targetId=/^\d+$/.test(rawTargetId)?Number(rawTargetId):rawTargetId;\n    const target=await db.collection("users").findOne(idFilter(targetId));
+    const targetId=/^\d+$/.test(rawTargetId)?Number(rawTargetId):rawTargetId;
+    const target=await db.collection("users").findOne(idFilter(targetId));
     if(!target)return json({error:"User not found."},404);
     await db.collection("users").updateOne(idFilter(targetId),{
       $unset:{activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""},
