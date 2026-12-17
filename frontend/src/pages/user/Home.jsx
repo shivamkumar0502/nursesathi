@@ -7,6 +7,7 @@ import Icon, { COLORS } from '../../components/Icon';
 import TestCard from '../../components/TestCard';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, CardSkeleton } from '../../components/ui';
+import AboutContact from '../../components/AboutContact';
 
 export default function Home() {
   const { site } = useSite();
@@ -160,6 +161,7 @@ export default function Home() {
           {s.mottoSub && <div className="mt-0.5 text-[10px] font-normal text-nurse-300 md:text-xs">{s.mottoSub}</div>}
         </div>
       )}
+      <AboutContact />
     </div>
   );
 }
