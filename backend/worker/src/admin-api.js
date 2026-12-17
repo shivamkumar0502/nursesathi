@@ -232,7 +232,12 @@ export async function handleAdminApi(request,db,env) {
     }
     if(!Object.keys(patch).length)return json({error:"Nothing to change."},400);
     patch.updated_at=new Date();
-    const result=await db.collection("users").updateOne(idFilter(id),{$set:patch});
+    const updateDoc={$set:patch};
+    // Blocking, password changes and role changes revoke every previously issued session.
+    if(b.isBlocked===true||b.newPassword!==undefined||b.role!==undefined) {
+      updateDoc.$unset={activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""};
+    }
+    const result=await db.collection("users").updateOne(idFilter(id),updateDoc);
     if(!result.matchedCount)return json({error:"User not found."},404);
     return json({user:userDto(await db.collection("users").findOne(idFilter(id)))});
   }
