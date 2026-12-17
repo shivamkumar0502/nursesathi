@@ -111,6 +111,7 @@ export async function signToken(user, secret, sessionId) {
   const payload = base64url(encoder.encode(JSON.stringify({
     sub: user._id ?? user.id,
     role: user.role,
+    ...(sessionId ? { sid: sessionId } : {}),
     iat: now,
     exp: now + TOKEN_TTL_SECONDS,
   })));
