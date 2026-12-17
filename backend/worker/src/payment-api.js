@@ -1,4 +1,4 @@
-import { verifyToken, publicUser } from "./auth.js";
+import { authenticateRequest, publicUser } from "./auth.js";
 import { DEFAULT_SITE } from "./content-api.js";
 
 const H={"content-type":"application/json; charset=utf-8"};
@@ -22,11 +22,9 @@ function cleanPlans(list){
 }
 function parse(value,fallback){if(value===undefined||value===null||value==="")return fallback;if(typeof value!=="string")return value;try{return JSON.parse(value)}catch{return fallback}}
 async function currentUser(request,db,secret){
-  const h=request.headers.get("Authorization")||"",claims=await verifyToken(h.startsWith("Bearer ")?h.slice(7):"",secret);
-  if(!claims)return {response:json({error:"Please log in to continue."},401)};
-  const raw=String(claims.sub),n=/^\d+$/.test(raw)?Number(raw):null;
-  const user=await db.collection("users").findOne(n===null?{_id:raw}:{$or:[{_id:n},{_id:raw},{id:n}]});
-  if(!user)return {response:json({error:"Account not found."},401)};
+  const auth=await authenticateRequest(request,db,secret);
+  if(!auth)return {response:json({error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"},401)};
+  const user=auth.user;
   if(user.is_blocked===true||user.is_blocked===1||user.isBlocked===true)return {response:json({error:"Your account is blocked. Contact the admin."},403)};
   return {user:{...user,id:user._id??user.id}};
 }
