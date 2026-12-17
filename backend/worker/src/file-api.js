@@ -1,4 +1,4 @@
-import { verifyToken } from "./auth.js";
+import { authenticateRequest } from "./auth.js";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8"}});
 const MAX_PDF=25*1024*1024,MAX_IMAGE=2*1024*1024,encoder=new TextEncoder();
@@ -8,7 +8,7 @@ async function signature(secret,value){const key=await crypto.subtle.importKey("
 function safeName(name,extension){const base=String(name||"file").split(/[\\/]/).pop().replace(/\.[^.]*$/,"").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"file";return base+"."+extension;}
 function imageType(bytes){if(bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return["jpg","image/jpeg"];if(bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return["png","image/png"];if(bytes.length>=12&&new TextDecoder().decode(bytes.slice(0,4))==="RIFF"&&new TextDecoder().decode(bytes.slice(8,12))==="WEBP")return["webp","image/webp"];return null;}
 function userFilter(raw){const n=/^\d+$/.test(String(raw))?Number(raw):null;return n===null?{_id:String(raw)}:{$or:[{_id:n},{_id:String(raw)},{id:n}]};}
-async function currentUser(request,db,env){const h=request.headers.get("Authorization")||"",claims=await verifyToken(h.startsWith("Bearer ")?h.slice(7):"",env.JWT_SECRET);if(!claims)return null;const user=await db.collection("users").findOne(userFilter(claims.sub));if(!user||bool(user.is_blocked??user.isBlocked))return null;return {...user,id:user._id??user.id};}
+async function currentUser(request,db,env){const auth=await authenticateRequest(request,db,env.JWT_SECRET);if(!auth)return null;const user=auth.user;if(bool(user.is_blocked??user.isBlocked))return null;return {...user,id:user._id??user.id};}
 async function admin(request,db,env){const user=await currentUser(request,db,env);return user?.role==="admin"?user:null;}
 async function signedUrl(key,env,userId="public"){const exp=Math.floor(Date.now()/1000)+6*3600,uid=String(userId??"public");const sig=await signature(env.FILE_SIGNING_SECRET||env.JWT_SECRET,key+":"+exp+":"+uid);return `/api/files/${key}?exp=${exp}&uid=${encodeURIComponent(uid)}&sig=${sig}`;}
 async function upload(request,db,env){
