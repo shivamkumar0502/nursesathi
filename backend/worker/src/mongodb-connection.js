@@ -191,7 +191,7 @@ export class MongoDBConnection extends DurableObject {
 
   async currentUser(request, db) {
     const auth = await authenticateRequest(request, db, this.env.JWT_SECRET);
-    if (!auth) return json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401);
+    if (!auth) { const hasToken = (request.headers.get("Authorization") || "").startsWith("Bearer "); return json(hasToken ? { error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" } : { error: "Please log in to continue.", code: "UNAUTHENTICATED" }, 401); }
     const user = normalizeUser(auth.user);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
     return json({ user: publicUser(user) });
@@ -210,7 +210,7 @@ export class MongoDBConnection extends DurableObject {
 
   async updateCurrentUser(request, db) {
     const auth = await authenticateRequest(request, db, this.env.JWT_SECRET);
-    if (!auth) return json({ error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" }, 401);
+    if (!auth) { const hasToken = (request.headers.get("Authorization") || "").startsWith("Bearer "); return json(hasToken ? { error: "Your session is no longer active. Please log in again.", code: "SESSION_REPLACED" } : { error: "Please log in to continue.", code: "UNAUTHENTICATED" }, 401); }
     const rawUser = auth.user;
     const user = normalizeUser(rawUser);
     if (user.isBlocked) return json({ error: "Your account is blocked. Contact the admin." }, 403);
