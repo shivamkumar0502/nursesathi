@@ -7,7 +7,7 @@ workers_dev = true
 [vars]
 APP_ENV = "production"
 MONGODB_DATABASE = "nursesathi"
-CORS_ORIGIN = "https://your-frontend-domain.com"
+CORS_ORIGIN = "https://nursesathi.in"
 
 [[durable_objects.bindings]]
 name = "MONGODB_CONNECTION"
@@ -21,3 +21,27 @@ new_classes = ["MongoDBConnection"]
 binding = "ASSETS"
 bucket_name = "nursesathi-assets"
 preview_bucket_name = "nursesathi-assets-preview"
+
+# Isolated staging environment. It has its own Worker name, Durable Object
+# namespace, MongoDB database, CORS origin and R2 bucket.
+[env.staging]
+name = "nursesathi-api-staging"
+workers_dev = true
+
+[env.staging.vars]
+APP_ENV = "staging"
+MONGODB_DATABASE = "nursesathi_staging"
+CORS_ORIGIN = "http://localhost:5173"
+
+[[env.staging.durable_objects.bindings]]
+name = "MONGODB_CONNECTION"
+class_name = "MongoDBConnection"
+
+# Cloudflare Workers Free plan requires SQLite-backed Durable Object classes.
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["MongoDBConnection"]
+
+[[env.staging.r2_buckets]]
+binding = "ASSETS"
+bucket_name = "nursesathi-assets-staging"

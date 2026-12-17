@@ -1,5 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, Flame, ChevronRight, Briefcase } from 'lucide-react';
+import {
+  Sparkles, Flame, ChevronRight, Briefcase, ArrowUpRight, BookOpen,
+  GraduationCap, Users, Send, MessageCircle, Phone, Award,
+} from 'lucide-react';
 import { useSite } from '../../lib/site';
 import { useAuth } from '../../lib/auth';
 import { useApi, useTitle } from '../../lib/hooks';
@@ -7,6 +10,54 @@ import Icon, { COLORS } from '../../components/Icon';
 import TestCard from '../../components/TestCard';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, CardSkeleton } from '../../components/ui';
+
+const FACULTY = [
+  {
+    name: 'Ram Sir',
+    role: 'Nursing Officer',
+    institution: 'AIIMS New Delhi',
+    subjects: ['Community Health Nursing (CHN)', 'Medical-Surgical Nursing (MSN)'],
+    image: '/images/ram-sir.webp',
+    imageAlt: 'Ram Sir, NurseSathi faculty',
+    initials: 'RS',
+  },
+  {
+    name: 'Ratan Sir',
+    role: 'Nursing Officer',
+    institution: 'ESIC Bhopal',
+    subjects: ['Medical-Surgical Nursing (MSN)', 'Fundamentals of Nursing (FON)'],
+    image: '/images/ratan-sir.webp',
+    imageAlt: 'Ratan Sir, NurseSathi faculty',
+    initials: 'RT',
+  },
+];
+
+const CONTACTS = [
+  {
+    label: 'Telegram Channel',
+    detail: 'Join for updates and announcements',
+    href: 'https://t.me/nurseSathi',
+    icon: Send,
+    tone: 'bg-sky-50 text-sky-700 ring-sky-100',
+    action: 'Join Telegram',
+  },
+  {
+    label: 'WhatsApp Channel',
+    detail: 'Follow NurseSathi updates',
+    href: 'https://whatsapp.com/channel/0029VbE9QD8CxoAx3jq0I929',
+    icon: MessageCircle,
+    tone: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+    action: 'Follow Channel',
+  },
+  {
+    label: 'Call / WhatsApp',
+    detail: '9528934865',
+    href: 'https://wa.me/919528934865',
+    icon: Phone,
+    tone: 'bg-amber-50 text-amber-700 ring-amber-100',
+    action: 'Contact Us',
+  },
+];
 
 export default function Home() {
   const { site } = useSite();
@@ -152,6 +203,123 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* About NurseSathi and faculty */}
+      <section id="about" className="scroll-mt-24 space-y-5">
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-700 ring-1 ring-amber-200">
+            <Award className="h-3.5 w-3.5" /> Our mission
+          </span>
+          <h2 className="mt-3 text-2xl font-black tracking-tight text-nurse-950 sm:text-3xl">
+            Together for a <span className="text-amber-500">Better Future</span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+            NurseSathi is a focused learning platform for nursing aspirants preparing for NORCET,
+            AIIMS, ESIC, RRB and other nursing officer examinations. Learn, practise and track your
+            progress with mock tests, previous-year questions, study notes and performance insights.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { icon: BookOpen, title: 'Focused Preparation', text: 'Exam-oriented mock tests, PYQs and revision resources.' },
+            { icon: GraduationCap, title: 'Expert Guidance', text: 'Learn core nursing subjects with experienced faculty.' },
+            { icon: Users, title: 'Aspirant Community', text: 'Stay connected with updates and a shared learning journey.' },
+          ].map(({ icon: FeatureIcon, title, text }) => (
+            <div key={title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-nurse-50 text-nurse-700">
+                <FeatureIcon className="h-5 w-5" />
+              </div>
+              <h3 className="text-sm font-extrabold text-slate-900">{title}</h3>
+              <p className="mt-1.5 text-xs leading-5 text-slate-500">{text}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-nurse-600">Meet the mentors</p>
+              <h3 className="mt-1 text-xl font-black text-slate-900 sm:text-2xl">Our Expert Faculty</h3>
+            </div>
+            <p className="text-xs text-slate-500">Guidance for NORCET & nursing examinations</p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FACULTY.map((faculty, index) => (
+              <article key={faculty.name} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg">
+                <div className="relative h-64 overflow-hidden bg-gradient-to-br from-nurse-100 via-slate-100 to-amber-50 sm:h-72">
+                  <img
+                    src={faculty.image}
+                    alt={faculty.imageAlt}
+                    className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/90 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-nurse-800 shadow-sm">
+                    {index === 0 ? 'Faculty 01' : 'Faculty 02'}
+                  </span>
+                </div>
+                <div className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-lg font-black text-slate-900">{faculty.name}</h4>
+                      <p className="mt-0.5 text-xs font-semibold text-nurse-700">{faculty.role}</p>
+                      <p className="text-xs text-slate-500">{faculty.institution}</p>
+                    </div>
+                    <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-100">
+                      NurseSathi Faculty
+                    </span>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {faculty.subjects.map((subject) => (
+                      <span key={subject} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[10px] font-semibold leading-4 text-slate-600">
+                        {subject}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Contact NurseSathi */}
+      <section id="contact" className="scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-br from-nurse-950 via-nurse-900 to-[#0b4965] p-5 text-white shadow-xl sm:p-7 md:p-8">
+        <div className="grid gap-6 md:grid-cols-[1fr_1.2fr] md:items-center">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-300">
+              <MessageCircle className="h-3.5 w-3.5" /> Get in touch
+            </span>
+            <h2 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">We’re here to help.</h2>
+            <p className="mt-2 max-w-md text-sm leading-6 text-nurse-100/80">
+              Have a question about preparation, classes or the platform? Connect with the NurseSathi team.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {CONTACTS.map(({ label, detail, href, icon: ContactIcon, tone, action }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-2xl border border-white/10 bg-white/[0.07] p-4 transition hover:border-amber-300/50 hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              >
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${tone}`}>
+                  <ContactIcon className="h-5 w-5" />
+                </span>
+                <span className="mt-3 block text-sm font-extrabold text-white">{label}</span>
+                <span className="mt-1 block min-h-8 text-[11px] leading-4 text-nurse-100/70">{detail}</span>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-amber-300">
+                  {action} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Motto */}
       {s.mottoText && (

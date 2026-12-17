@@ -1,4 +1,4 @@
-import { verifyToken } from "./auth.js";
+import { authenticateRequest } from "./auth.js";
 
 const headers = { "content-type": "application/json; charset=utf-8" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
@@ -55,14 +55,10 @@ async function findTest(db, value) {
   return db.collection("tests").findOne(filter);
 }
 async function authUser(request, db, secret, optional = false) {
-  const header = request.headers.get("Authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const claims = await verifyToken(token, secret);
-  if (!claims) return optional ? null : false;
-  const raw = String(claims.sub);
-  const n = /^\d+$/.test(raw) ? Number(raw) : null;
-  const user = await db.collection("users").findOne(n === null ? { _id: raw } : { $or: [{ _id: n }, { id: n }, { _id: raw }] });
-  if (!user || bool(user.is_blocked ?? user.isBlocked)) return optional ? null : false;
+  const auth = await authenticateRequest(request, db, secret);
+  if (!auth) return optional ? null : false;
+  const user = auth.user;
+  if (bool(user.is_blocked ?? user.isBlocked)) return optional ? null : false;
   return { ...user, id: idOf(user), premiumUntil: user.premiumUntil ?? user.premium_until ?? 0 };
 }
 async function rankStats(db, testId, userId, score, timeSpent) {
@@ -117,8 +113,11 @@ export async function handleTestApi(request, db, env) {
     if (!test) return json({ error: "Result not found." }, 404);
     const questions = await db.collection("questions").find({ test_id: attempt.test_id })
       .sort({ q_num: 1, _id: 1 }).toArray();
-    const rank = await rankStats(db, attempt.test_id, attempt.user_id, Number(attempt.score), Number(attempt.time_spent || 0));
-    return json({ result: { attemptId: idOf(attempt), test: testDto(test, questions.length),
+    const [rank, attemptsCount] = await Promise.all([
+      rankStats(db, attempt.test_id, attempt.user_id, Number(attempt.score), Number(attempt.time_spent || 0)),
+      db.collection("attempts").countDocuments({ test_id: attempt.test_id }),
+    ]);
+    return json({ result: { attemptId: idOf(attempt), test: testDto(test, questions.length, attemptsCount),
       answers: parsed(attempt.answers, {}), marked: parsed(attempt.marked, []),
       correctCount: attempt.correct, incorrectCount: attempt.incorrect, unattemptedCount: attempt.unattempted,
       totalMarks: attempt.total, score: Number(attempt.score), accuracy: attempt.accuracy,
@@ -215,8 +214,11 @@ export async function handleTestApi(request, db, env) {
         $or: [{ score: { $lt: score } }, { score, time_spent: { $gt: timeSpent } }] },
       { $set: { score, accuracy, time_spent: timeSpent, updated_at: completedAt } });
     }
-    const rank = await rankStats(db, testId, user.id, score, timeSpent);
-    return json({ result: { attemptId, test: testDto(test, rows.length), answers: cleanAnswers, marked,
+    const [rank, attemptsCount] = await Promise.all([
+      rankStats(db, testId, user.id, score, timeSpent),
+      db.collection("attempts").countDocuments({ test_id: testId }),
+    ]);
+    return json({ result: { attemptId, test: testDto(test, rows.length, attemptsCount), answers: cleanAnswers, marked,
       correctCount: correct, incorrectCount: incorrect, unattemptedCount: unattempted,
       totalMarks: rows.length, score, accuracy, rankStats: rank, timeSpentSeconds: timeSpent,
       completedAt: completedAt.toISOString() } }, 201);
@@ -242,8 +244,12 @@ export async function handleTestApi(request, db, env) {
       if (mine) me = { ...(await rankStats(db, testId, user.id, Number(mine.score), Number(mine.time_spent || 0))),
         score: Number(mine.score), accuracy: mine.accuracy, timeSpent: mine.time_spent };
     }
-    const totalParticipants = await db.collection("test_best").countDocuments({ test_id: testId });
-    return json({ test: testDto(test), top, me, totalParticipants });
+    const [totalParticipants, questionCount, attemptsCount] = await Promise.all([
+      db.collection("test_best").countDocuments({ test_id: testId }),
+      questionsCollection.countDocuments({ test_id: testId }),
+      db.collection("attempts").countDocuments({ test_id: testId }),
+    ]);
+    return json({ test: testDto(test, questionCount, attemptsCount), top, me, totalParticipants });
   }
   return json({ error: "Method not allowed." }, 405);
 }

@@ -35,39 +35,71 @@ RAZORPAY_WEBHOOK_SECRET=
 
 ## Cloudflare setup
 
-1. Create a MongoDB Atlas database and database user.
-2. Allow Cloudflare Workers outbound connectivity in the Atlas network access configuration. Avoid opening the cluster to the entire internet unless required by your chosen Atlas plan/setup.
-3. From this directory, set the secret:
+### Production environment (do not deploy as part of staging)
 
-   ```bash
-   npx wrangler secret put MONGODB_URI
-   npx wrangler secret put JWT_SECRET
-   npx wrangler secret put FILE_SIGNING_SECRET
-   npx wrangler secret put RAZORPAY_KEY_ID
-   npx wrangler secret put RAZORPAY_KEY_SECRET
-   npx wrangler secret put RAZORPAY_WEBHOOK_SECRET
-   ```
+The top-level Worker configuration is production-only and points to the existing
+`nursesathi` database and `nursesathi-assets` bucket. Its allowed browser origin
+is `https://nursesathi.in`. Do not run the top-level `wrangler deploy` during
+staging work.
 
-   Set Razorpay secrets only when the merchant account and webhook are configured. Configure the Razorpay webhook URL as `https://<worker-domain>/api/payments/webhook` and subscribe to `payment.captured` and `order.paid`. Use Razorpay test credentials and a test webhook secret for local/staging verification; never put credentials in frontend environment variables.
+### Isolated staging environment
 
-6. The `ASSETS` R2 binding in `wrangler.toml` must point to the intended NurseSathi bucket. Create both the production and preview buckets before deploying file upload routes.
+The `staging` Wrangler environment is configured separately:
 
-4. Update `CORS_ORIGIN` in `wrangler.toml` to the exact Hostinger frontend origin.
-5. Deploy:
+- Worker: `nursesathi-api-staging`
+- MongoDB database: `nursesathi_staging` (same Atlas cluster is acceptable, but this database only)
+- R2 bucket: `nursesathi-assets-staging`
+- Local browser test origin: `http://localhost:5173`
+- Separate Durable Object namespace for the staging Worker environment
 
-   ```bash
-   npx wrangler deploy
-   ```
+Create the staging R2 bucket once:
+
+```bash
+cd backend/worker
+npx wrangler r2 bucket create nursesathi-assets-staging
+```
+
+Set staging secrets interactively. Use the same Atlas cluster URI only if its database
+user has access; the Worker selects `nursesathi_staging` through the environment
+variable. Never paste secrets into chat or commit them:
+
+```bash
+npx wrangler secret put MONGODB_URI --env staging
+npx wrangler secret put JWT_SECRET --env staging
+npx wrangler secret put FILE_SIGNING_SECRET --env staging
+npx wrangler secret put RAZORPAY_KEY_ID --env staging
+npx wrangler secret put RAZORPAY_KEY_SECRET --env staging
+npx wrangler secret put RAZORPAY_WEBHOOK_SECRET --env staging
+```
+
+Use Razorpay **test-mode** keys and a test webhook secret only. Configure the test
+webhook URL as `https://<staging-worker-domain>/api/payments/webhook` and subscribe
+to `payment.captured` and `order.paid`.
+
+For the first isolated smoke test, run the frontend locally with
+`VITE_API_URL=https://<staging-worker-domain>` and open it at
+`http://localhost:5173`. Do not point the live `nursesathi.in` frontend at staging.
+If a public staging frontend is later created, add its exact HTTPS origin to the
+staging `CORS_ORIGIN` setting before using it.
+
+After the staging bucket and secrets are configured, deploy **only** staging:
+
+```bash
+npx wrangler deploy --env staging
+```
+
+Verify the staging Worker health endpoint before proceeding to login, test submission,
+private PDF access, admin actions and Razorpay test-mode payment verification.
 
 ## Implemented API surface
 
 The Worker currently has MongoDB-native handlers for the following API areas:
 
 - Health: `GET /api/health`.
-- Authentication/profile: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`. New passwords use PBKDF2-SHA-256; legacy Express scrypt hashes are verified and upgraded after successful login.
+- Authentication/profile: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/me`. New passwords use PBKDF2-SHA-256; legacy Express scrypt hashes are verified and upgraded after successful login. Each successful login replaces the account active-session ID; every protected endpoint checks that ID, so the previous browser is signed out on its next API request.
 - Tests/results: `GET /api/tests`, `GET /api/tests/:id`, `GET /api/tests/:id/questions`, `POST /api/tests/:id/submit`, `GET /api/tests/:id/leaderboard`, `GET /api/me/attempts`, `GET /api/attempts/:id`.
 - Public content: `GET /api/settings`, `GET /api/notes`, `GET /api/classes`, `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/notifications`, `POST /api/notifications/seen`.
-- Admin: dashboard stats; user, test, question, note, class, job and notification management; attempts; site settings; exam categories; payments ledger; and one-time admin bootstrap.
+- Admin: dashboard stats; user, test, question, note, class, job and notification management; attempts; site settings; exam categories; payments ledger; one-time admin bootstrap; and `POST /api/admin/users/:id/reset-device` to revoke a student active session. Device reset is admin-only and recorded in `audit_logs`.
 - Files: `POST /api/admin/uploads/pdf`, `POST /api/admin/uploads/image`, and authenticated/signed `GET /api/files/:key` delivery through R2.
 - Payments: `GET /api/payments/plans`, authenticated `POST /api/payments/order`, authenticated `POST /api/payments/verify`, and signed `POST /api/payments/webhook`.
 
@@ -81,7 +113,7 @@ New registrations require passwords of at least 8 characters. Existing migrated 
 
 - `GET /api/payments/plans`, authenticated `POST /api/payments/order`, `POST /api/payments/verify`, and signed `POST /api/payments/webhook` are handled by the Worker payment module.
 - Payment verification and webhook delivery use a MongoDB transaction to mark an order paid and extend Premium once. The payment order ID has a unique sparse index.
-- Razorpay credentials are server-only Worker secrets. Checkout is disabled when credentials are missing.
+- Razorpay credentials are server-only Worker secrets. Checkout is disabled when credentials are missing; the Premium modal now explains that online payment is temporarily unavailable instead of silently hiding the payment section. The Premium WhatsApp contact is independently configurable as `premiumWhatsapp` in Admin → Site settings, defaulting to `9528934865`; the general call helpline remains separate.
 - Admin PDF/image uploads use the `ASSETS` R2 binding. PDF objects are private and delivered through short-lived account-bound signed URLs; entitlement is checked again at delivery time. Images are public immutable assets.
 - Configure a separate `FILE_SIGNING_SECRET` (at least 32 random characters). If it is absent, the Worker currently falls back to `JWT_SECRET`; setting the separate secret is recommended so file-link signing can be rotated independently.
 

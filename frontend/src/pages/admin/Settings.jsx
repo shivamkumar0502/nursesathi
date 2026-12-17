@@ -140,6 +140,7 @@ export default function SettingsPage() {
             <input type="number" min={0} max={100} className="input" value={s.cutoffPercent} onChange={set('cutoffPercent')} />
           </Field>
           {text('helpline', 'Helpline number (shown on solutions and the Premium box)')}
+          {text('premiumWhatsapp', 'Premium WhatsApp number', '10-digit Indian mobile number; used only by the Premium WhatsApp button.', '9528934865')}
           {text('contactEmail', 'Contact email')}
         </Section>
 

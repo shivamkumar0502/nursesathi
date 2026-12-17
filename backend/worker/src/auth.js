@@ -1,9 +1,12 @@
 import scryptModule from "scrypt-js";
+import { pbkdf2 as nodePbkdf2 } from "node:crypto";
 
 const scrypt = scryptModule.scrypt;
 
 const encoder = new TextEncoder();
-const ITERATIONS = 310_000;
+// Cloudflare Workers WebCrypto currently rejects PBKDF2 iteration counts above 100,000.
+// Keep this value within the Workers runtime limit so registration and legacy-password upgrades work.
+const ITERATIONS = 100_000;
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 function base64url(bytes) {
@@ -56,10 +59,41 @@ export async function verifyPassword(password, stored) {
     if (value.includes(":") && !value.startsWith("pbkdf2-sha256:")) {
       return verifyLegacyScrypt(password, value);
     }
-    const [algorithm, rounds, saltText, hashText] = value.split(":");
-    if (algorithm !== "pbkdf2-sha256" || Number(rounds) !== ITERATIONS || !saltText || !hashText) return false;
+    const [algorithm, roundsText, saltText, hashText, extra] = value.split(":");
+    const rounds = Number(roundsText);
+    if (
+      algorithm !== "pbkdf2-sha256" ||
+      extra !== undefined ||
+      !Number.isSafeInteger(rounds) ||
+      rounds < 1 ||
+      rounds > 1_000_000 ||
+      !saltText ||
+      !hashText
+    ) return false;
+
+    const salt = decodeBase64url(saltText);
     const expected = decodeBase64url(hashText);
-    const actual = await derivePassword(password, decodeBase64url(saltText));
+    if (salt.length < 16 || expected.length !== 32) return false;
+
+    // Keep new hashes on the Workers-safe WebCrypto path. Older Express hashes
+    // may use 310,000 rounds, which exceeds the Workers WebCrypto limit; use
+    // the supported Node.js crypto PBKDF2 implementation for those hashes.
+    let actual;
+    if (rounds <= ITERATIONS) {
+      const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+      actual = new Uint8Array(await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt, iterations: rounds, hash: "SHA-256" },
+        material,
+        expected.length * 8,
+      ));
+    } else {
+      actual = await new Promise((resolve, reject) => {
+        nodePbkdf2(password, salt, rounds, expected.length, "sha256", (error, derived) => {
+          if (error) reject(error);
+          else resolve(new Uint8Array(derived));
+        });
+      });
+    }
     return constantTimeEqual(actual, expected);
   } catch {
     return false;
@@ -71,12 +105,13 @@ async function sign(payload, secret) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(payload)));
 }
 
-export async function signToken(user, secret) {
+export async function signToken(user, secret, sessionId) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = base64url(encoder.encode(JSON.stringify({
     sub: user._id ?? user.id,
     role: user.role,
+    ...(sessionId ? { sid: sessionId } : {}),
     iat: now,
     exp: now + TOKEN_TTL_SECONDS,
   })));
@@ -102,6 +137,24 @@ export async function verifyToken(token, secret) {
   } catch {
     return null;
   }
+}
+
+// Every authenticated request must carry the session id that is currently active on the user.
+// A successful login on another browser atomically replaces this id and invalidates old JWTs.
+export async function authenticateRequest(request, db, secret) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const claims = await verifyToken(token, secret);
+  if (!claims?.sid) return null;
+
+  const raw = String(claims.sub);
+  const numeric = /^\d+$/.test(raw) ? Number(raw) : null;
+  const filter = numeric === null
+    ? { _id: raw }
+    : { $or: [{ _id: numeric }, { _id: raw }, { id: numeric }] };
+  const user = await db.collection("users").findOne(filter);
+  if (!user || user.activeSessionId !== claims.sid) return null;
+  return { claims, user };
 }
 
 export function publicUser(user) {

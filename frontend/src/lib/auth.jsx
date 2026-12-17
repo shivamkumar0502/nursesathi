@@ -48,6 +48,8 @@ export function AuthProvider({ children }) {
   const replaceUser = useCallback((u) => setUser(u), []);
 
   const logout = useCallback(() => {
+    // Revoke the server-side session before clearing the local token.
+    if (getToken()) post('/auth/logout', {}).catch(() => {});
     setToken(null);
     setUser(null);
   }, []);

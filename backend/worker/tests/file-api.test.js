@@ -4,7 +4,7 @@ import { handleFileApi, signedR2Url } from "../src/file-api.js";
 import { signToken } from "../src/auth.js";
 
 const secret="worker-file-test-secret-at-least-32-characters";
-const adminUser={_id:1,id:1,email:"admin@example.com",role:"admin",is_blocked:false};
+const adminUser={_id:1,id:1,email:"admin@example.com",role:"admin",is_blocked:false,activeSessionId:"admin-session"};
 function setup(seed={}) {
   const stored=new Map();
   const bucket={
@@ -18,7 +18,7 @@ function setup(seed={}) {
   return {bucket,db,stored};
 }
 test("admin PDF upload validates signature and stores privately in R2",async()=>{
-  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret);
+  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret,"admin-session");
   const bytes=new TextEncoder().encode("%PDF-1.7\ncontent");
   const response=await handleFileApi(new Request("https://worker.test/api/admin/uploads/pdf?filename=lesson.pdf",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/pdf"},body:bytes}),db,{JWT_SECRET:secret,ASSETS:bucket});
   const result=await response.json();
@@ -30,12 +30,12 @@ test("admin PDF upload validates signature and stores privately in R2",async()=>
   assert.equal(stored.size,1);
 });
 test("PDF upload rejects invalid file content",async()=>{
-  const {bucket,db}=setup(),token=await signToken(adminUser,secret);
+  const {bucket,db}=setup(),token=await signToken(adminUser,secret,"admin-session");
   const response=await handleFileApi(new Request("https://worker.test/api/admin/uploads/pdf",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/pdf"},body:"not a pdf"}),db,{JWT_SECRET:secret,ASSETS:bucket});
   assert.equal(response.status,400);
 });
 test("image upload detects actual JPG, PNG or WebP bytes",async()=>{
-  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret);
+  const {bucket,db,stored}=setup(),token=await signToken(adminUser,secret,"admin-session");
   const bytes=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
   const response=await handleFileApi(new Request("https://worker.test/api/admin/uploads/image?filename=thumb.png",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"image/png"},body:bytes}),db,{JWT_SECRET:secret,ASSETS:bucket});
   const result=await response.json();
@@ -56,30 +56,30 @@ test("file delivery returns 404 for missing public image",async()=>{
 
 
 test("private PDF links are bound to the issuing account",async()=>{
-  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false};
-  const other={_id:3,id:3,email:"other@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false};
+  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false,activeSessionId:"student-session"};
+  const other={_id:3,id:3,email:"other@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false,activeSessionId:"other-session"};
   const key="pdfs/premium-notes.pdf",note={_id:8,pdf_url:"r2://"+key,is_free:false};
   const {bucket,db}=setup({users:[adminUser,student,other],notes:[note]});
   await bucket.put(key,new TextEncoder().encode("%PDF-1.7\\nprivate"),{httpMetadata:{contentType:"application/pdf"}});
   const env={JWT_SECRET:secret,FILE_SIGNING_SECRET:secret,ASSETS:bucket};
   const url=await signedR2Url(key,env,String(student.id));
-  const otherToken=await signToken(other,secret);
+  const otherToken=await signToken(other,secret,"other-session");
   const denied=await handleFileApi(new Request("https://worker.test"+url,{headers:{Authorization:"Bearer "+otherToken}}),db,env);
   assert.equal(denied.status,403);
-  const studentToken=await signToken(student,secret);
+  const studentToken=await signToken(student,secret,"student-session");
   const allowed=await handleFileApi(new Request("https://worker.test"+url,{headers:{Authorization:"Bearer "+studentToken}}),db,env);
   assert.equal(allowed.status,200);
 });
 
 test("private PDF delivery rechecks Premium entitlement at download time",async()=>{
-  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false};
+  const student={_id:2,id:2,email:"premium@example.com",role:"user",premium_until:Date.now()+86400000,is_blocked:false,activeSessionId:"student-session"};
   const key="pdfs/premium-expiry.pdf",note={_id:9,pdf_url:"r2://"+key,is_free:false};
   const {bucket,db}=setup({users:[student],notes:[note]});
   await bucket.put(key,new TextEncoder().encode("%PDF-1.7\\nprivate"),{httpMetadata:{contentType:"application/pdf"}});
   const env={JWT_SECRET:secret,FILE_SIGNING_SECRET:secret,ASSETS:bucket};
   const url=await signedR2Url(key,env,String(student.id));
   student.premium_until=0;
-  const token=await signToken(student,secret);
+  const token=await signToken(student,secret,"student-session");
   const response=await handleFileApi(new Request("https://worker.test"+url,{headers:{Authorization:"Bearer "+token}}),db,env);
   assert.equal(response.status,403);
   assert.equal((await response.json()).error,"Premium access required.");
