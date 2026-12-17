@@ -201,7 +201,8 @@ export async function handleAdminApi(request,db,env) {
   }
   const resetDeviceMatch=path.match(/^\/api\/admin\/users\/([^/]+)\/reset-device$/);
   if(resetDeviceMatch && method==="POST") {
-    const rawTargetId=decodeURIComponent(resetDeviceMatch[1]);\n    const targetId=/^\\d+$/.test(rawTargetId)?Number(rawTargetId):rawTargetId;\n    const target=await db.collection("users").findOne(idFilter(targetId));
+    const rawTargetId=decodeURIComponent(resetDeviceMatch[1]);
+    const targetId=/^\d+$/.test(rawTargetId)?Number(rawTargetId):rawTargetId;\n    const target=await db.collection("users").findOne(idFilter(targetId));
     if(!target)return json({error:"User not found."},404);
     await db.collection("users").updateOne(idFilter(targetId),{
       $unset:{activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""},
@@ -216,7 +217,7 @@ export async function handleAdminApi(request,db,env) {
 
   const userMatch=path.match(/^\/api\/admin\/users\/([^/]+)$/);
   if(userMatch && method==="PATCH") {
-    const rawId=decodeURIComponent(userMatch[1]), id=/^\\d+$/.test(rawId)?Number(rawId):rawId, b=await readBody(request);
+    const rawId=decodeURIComponent(userMatch[1]), id=/^\d+$/.test(rawId)?Number(rawId):rawId, b=await readBody(request);
     if(!validObject(b)) return json({error:"Invalid user data."},400);
     if(String(id)===String(user.id)&&(b.role==="user"||b.isBlocked===true)) return json({error:"You cannot remove your own admin access or block yourself."},400);
     const patch={};
@@ -242,8 +243,8 @@ export async function handleAdminApi(request,db,env) {
     return json({user:userDto(await db.collection("users").findOne(idFilter(id)))});
   }
   if(userMatch && method==="DELETE") {
-    const id=Number(userMatch[1]);
-    if(id===Number(user.id))return json({error:"You cannot delete your own account."},400);
+    const rawId=decodeURIComponent(userMatch[1]), id=/^\d+$/.test(rawId)?Number(rawId):rawId;
+    if(String(id)===String(user.id))return json({error:"You cannot delete your own account."},400);
     const target=await db.collection("users").findOne(idFilter(id));
     if(!target)return json({ok:true});
     const [attempts,payments]=await Promise.all([
