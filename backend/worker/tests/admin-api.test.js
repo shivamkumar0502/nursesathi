@@ -72,6 +72,7 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
   const db={collection(name){
     if(name==="users")return{
       async findOne(filter){
+        if(filter?._id===2)return user;
         const branches=filter?.$or||[];
         const matched=branches.some(x=>x._id===2||x.id===2||x._id==="2");
         return matched?user:null;
