@@ -56,16 +56,23 @@ function loadCheckout() {
 function OnlinePlans({ onPaid }) {
   const { replaceUser } = useAuth();
   const [info, setInfo] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
 
   useEffect(() => {
     get('/payments/plans')
       .then(setInfo)
-      .catch(() => setInfo({ enabled: false, plans: [] }));
+      .catch(() => { setLoadError(true); setInfo({ enabled: false, plans: [] }); });
   }, []);
 
-  if (!info?.enabled || !info.plans.length) return null;
+  if (!info) return <p className="text-xs text-slate-500">Checking online payment options…</p>;
+  if (!info.enabled || !info.plans.length) return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+      Online payment is temporarily unavailable. Please use WhatsApp to contact our team, or try again later.
+      {loadError && <span className="mt-1 block">Could not check payment options. Please refresh the page.</span>}
+    </div>
+  );
 
   const pay = async (plan) => {
     setErr('');
@@ -145,8 +152,9 @@ export function PremiumModal({ onClose, itemTitle = '' }) {
   const title = site?.premiumTitle || 'Premium';
   const benefits = site?.premiumBenefits || [];
   const helpline = site?.helpline || '';
+  const whatsappNumber = site?.premiumWhatsapp || '9528934865';
   const msg = `Hi, I want ${title}.${user ? ` My account email: ${user.email}.` : ''}${itemTitle ? ` (For: ${itemTitle})` : ''}`;
-  const wa = whatsappLink(helpline, msg);
+  const wa = whatsappLink(whatsappNumber, msg);
 
   return (
     <div

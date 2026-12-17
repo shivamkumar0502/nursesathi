@@ -66,6 +66,14 @@ export default function UsersPage() {
             Premium
           </button>
         )}
+        {u.hasActiveDevice && (
+          <button
+            onClick={() => act(() => post(`/admin/users/${u.id}/reset-device`, {}), 'Device access reset; student must log in again')}
+            className="min-h-[36px] rounded-lg px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50"
+          >
+            Reset device
+          </button>
+        )}
         <button
           onClick={() => setResetFor(u)}
           className="min-h-[36px] rounded-lg px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
@@ -135,6 +143,7 @@ export default function UsersPage() {
               <div className="flex shrink-0 flex-col items-end gap-1">
                 {u.role === 'admin' ? <Badge color="amber">Admin</Badge> : <Badge color="blue">Student</Badge>}
                 {u.isBlocked && <Badge color="red">Blocked</Badge>}
+                {u.hasActiveDevice && <Badge color="green">Device active</Badge>}
                 {u.isPremium && u.role !== 'admin' && <Badge color="amber">Premium till {formatDate(u.premiumUntil)}</Badge>}
               </div>
             </div>
@@ -170,6 +179,7 @@ export default function UsersPage() {
                 <td className="space-x-1 px-4 py-2.5">
                   {u.role === 'admin' ? <Badge color="amber">Admin</Badge> : <Badge color="blue">Student</Badge>}
                   {u.isBlocked && <Badge color="red">Blocked</Badge>}
+                  {u.hasActiveDevice && <Badge color="green">Device active</Badge>}
                   {u.isPremium && u.role !== 'admin' && <Badge color="amber">Premium till {formatDate(u.premiumUntil)}</Badge>}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-right">{actions(u)}</td>

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "../src/auth.js";
+import { authenticateRequest, hashPassword, publicUser, signToken, verifyPassword, verifyToken } from "../src/auth.js";
 
 const LEGACY_HASH = "00112233445566778899aabbccddeeff:2cfee740a65f101f93158c74c75b9b86225c667b98a0d69ef97c8d73ec361cd0332b410e186b31fb7ef40a250b07990bbdd09f8de9efaa238d04cb0905a36c50";
 const SECRET = "test-secret-that-is-at-least-32-characters-long";
@@ -48,4 +48,28 @@ test("serializes migrated snake_case user documents", () => {
   assert.equal(user.isBlocked, false);
   assert.equal(user.premiumUntil, 123456);
   assert.equal(user.createdAt, "2026-01-01");
+});
+
+test("only the currently active session is accepted", async () => {
+  const user = { _id: "student-1", activeSessionId: "session-new", isBlocked: false };
+  const db = { collection: () => ({ findOne: async () => user }) };
+  const makeRequest = async (sid) => {
+    const token = await signToken({ _id: user._id, role: "user" }, SECRET, sid);
+    return new Request("https://api.example.test/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  };
+
+  const stale = await authenticateRequest(await makeRequest("session-old"), db, SECRET);
+  assert.equal(stale, null);
+
+  const active = await authenticateRequest(await makeRequest("session-new"), db, SECRET);
+  assert.equal(active.user._id, "student-1");
+  assert.equal(active.claims.sid, "session-new");
+
+  const legacyToken = await signToken({ _id: user._id, role: "user" }, SECRET);
+  const legacyRequest = new Request("https://api.example.test/api/auth/me", {
+    headers: { Authorization: `Bearer ${legacyToken}` },
+  });
+  assert.equal(await authenticateRequest(legacyRequest, db, SECRET), null);
 });
