@@ -105,7 +105,7 @@ async function sign(payload, secret) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(payload)));
 }
 
-export async function signToken(user, secret) {
+export async function signToken(user, secret, sessionId) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = base64url(encoder.encode(JSON.stringify({
