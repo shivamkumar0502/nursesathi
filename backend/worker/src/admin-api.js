@@ -199,9 +199,9 @@ export async function handleAdminApi(request,db,env) {
     await db.collection("users").insertOne(doc);
     return json({user:userDto(doc)},201);
   }
-  const resetDeviceMatch=path.match(/^\/api\/admin\/users\/(\d+)\/reset-device$/);
+  const resetDeviceMatch=path.match(/^\/api\/admin\/users\/([^/]+)\/reset-device$/);
   if(resetDeviceMatch && method==="POST") {
-    const targetId=Number(resetDeviceMatch[1]), target=await db.collection("users").findOne(idFilter(targetId));
+    const rawTargetId=decodeURIComponent(resetDeviceMatch[1]);\n    const targetId=/^\\d+$/.test(rawTargetId)?Number(rawTargetId):rawTargetId;\n    const target=await db.collection("users").findOne(idFilter(targetId));
     if(!target)return json({error:"User not found."},404);
     await db.collection("users").updateOne(idFilter(targetId),{
       $unset:{activeSessionId:"",activeSessionCreatedAt:"",activeSessionUserAgent:""},
@@ -214,11 +214,11 @@ export async function handleAdminApi(request,db,env) {
     return json({ok:true,message:"Device access reset. The student must log in again."});
   }
 
-  const userMatch=path.match(/^\/api\/admin\/users\/(\d+)$/);
+  const userMatch=path.match(/^\/api\/admin\/users\/([^/]+)$/);
   if(userMatch && method==="PATCH") {
-    const id=Number(userMatch[1]), b=await readBody(request);
+    const rawId=decodeURIComponent(userMatch[1]), id=/^\\d+$/.test(rawId)?Number(rawId):rawId, b=await readBody(request);
     if(!validObject(b)) return json({error:"Invalid user data."},400);
-    if(id===Number(user.id)&&(b.role==="user"||b.isBlocked===true)) return json({error:"You cannot remove your own admin access or block yourself."},400);
+    if(String(id)===String(user.id)&&(b.role==="user"||b.isBlocked===true)) return json({error:"You cannot remove your own admin access or block yourself."},400);
     const patch={};
     if(b.role!==undefined){if(!["user","admin"].includes(b.role))return json({error:"Invalid role."},400);patch.role=b.role;}
     if(b.isBlocked!==undefined){if(typeof b.isBlocked!=="boolean")return json({error:"isBlocked must be boolean."},400);patch.is_blocked=b.isBlocked;}
