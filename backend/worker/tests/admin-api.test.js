@@ -42,7 +42,7 @@ test("bootstrap promotes only the configured authenticated account and is one-ti
     if(name==="_admin_bootstrap") return {async insertOne(){if(lockCreated){const e=new Error("duplicate");e.code=11000;throw e;}lockCreated=true;}};
     throw new Error("Unexpected collection: "+name);
   }};
-  const token=await signToken(user,secret);
+  const token=await signToken(user,secret,"test-session");
   const env={JWT_SECRET:secret,ADMIN_BOOTSTRAP_EMAIL:"admin@example.com",ADMIN_BOOTSTRAP_SECRET:"bootstrap-secret-at-least-32-characters"};
   const request=()=>new Request("https://worker.test/api/admin/bootstrap",{method:"POST",headers:{
     Authorization:"Bearer "+token,"X-Admin-Bootstrap-Secret":env.ADMIN_BOOTSTRAP_SECRET,
@@ -57,7 +57,7 @@ test("bootstrap promotes only the configured authenticated account and is one-ti
 test("bootstrap rejects a mismatched email and invalid bootstrap secret", async () => {
   const user={_id:3,id:3,email:"student@example.com",role:"user",activeSessionId:"test-session"};
   const db={collection(name){if(name==="users")return{async findOne(){return user;},async countDocuments(){return 0;}};throw new Error("Unexpected collection: "+name);}};
-  const token=await signToken(user,secret);
+  const token=await signToken(user,secret,"test-session");
   const env={JWT_SECRET:secret,ADMIN_BOOTSTRAP_EMAIL:"admin@example.com",ADMIN_BOOTSTRAP_SECRET:"bootstrap-secret-at-least-32-characters"};
   const response=await handleAdminApi(new Request("https://worker.test/api/admin/bootstrap",{method:"POST",headers:{
     Authorization:"Bearer "+token,"X-Admin-Bootstrap-Secret":"wrong",
@@ -85,7 +85,7 @@ test("bootstrap resolves migrated numeric MongoDB user IDs", async () => {
     if(name==="_admin_bootstrap")return{async insertOne(){}};
     throw new Error("Unexpected collection: "+name);
   }};
-  const token=await signToken(user,secret);
+  const token=await signToken(user,secret,"test-session");
   const env={JWT_SECRET:secret,ADMIN_BOOTSTRAP_EMAIL:"admin@example.com",ADMIN_BOOTSTRAP_SECRET:"bootstrap-secret-at-least-32-characters"};
   const response=await handleAdminApi(new Request("https://worker.test/api/admin/bootstrap",{method:"POST",headers:{
     Authorization:"Bearer "+token,"X-Admin-Bootstrap-Secret":env.ADMIN_BOOTSTRAP_SECRET,
@@ -160,7 +160,7 @@ test("admin stats aggregate weekly counts without loading full user or attempt c
       return { async countDocuments() { return 0; } };
     },
   };
-  const token = await signToken(user, secret);
+  const token = await signToken(user, secret, "test-session");
   const response = await handleAdminApi(new Request("https://worker.test/api/admin/stats", {
     headers: { Authorization: "Bearer " + token },
   }), db, { JWT_SECRET: secret });
