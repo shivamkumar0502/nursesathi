@@ -106,6 +106,16 @@ export async function handlePaymentApi(request,db,env,client){
       name:`${site.brandName||""} ${site.brandHighlight||""}`.trim(),
       prefill:{name:auth.user.name,email:auth.user.email,contact:auth.user.phone||""}},201);
   }
+  if(path==="/api/payments/status"&&method==="GET"){
+    const auth=await currentUser(request,db,env.JWT_SECRET);if(auth.response)return auth.response;
+    const orderId=url.searchParams.get("orderId")||"";
+    if(!orderId||orderId.length>80)return json({error:"Invalid order ID."},400);
+    const row=await db.collection("payments").findOne({order_id:orderId,user_id:auth.user.id});
+    if(!row)return json({error:"Payment not found."},404);
+    const raw=String(auth.user.id),n=/^\\d+$/.test(raw)?Number(raw):null;
+    const fresh=await db.collection("users").findOne(n===null?{_id:raw}:{$or:[{_id:n},{_id:raw},{id:n}]});
+    return json({status:row.status,user:publicUser(fresh)});
+  }
   if(path==="/api/payments/verify"&&method==="POST"){
     const auth=await currentUser(request,db,env.JWT_SECRET);if(auth.response)return auth.response;
     if(!env.RAZORPAY_KEY_ID||!env.RAZORPAY_KEY_SECRET)return json({error:"Online payment is not set up."},400);
