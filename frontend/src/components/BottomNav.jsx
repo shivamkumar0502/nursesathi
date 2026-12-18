@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router-dom';
-import { Home, FileText, BookOpen, Briefcase, Video } from 'lucide-react';
+import { Home, FileText, BookOpen, Briefcase, Video, Info } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home, end: true },
+  { to: '/about', label: 'About', icon: Info },
   { to: '/classes', label: 'Classes', icon: Video, badge: 'Live' },
   { to: '/tests', label: 'Test Series', icon: FileText },
   { to: '/notes', label: 'Notes', icon: BookOpen },
@@ -16,7 +17,7 @@ export default function BottomNav() {
       aria-label="Main"
       className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
     >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
+      <div className="mx-auto grid h-16 max-w-md grid-cols-6 items-center px-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
