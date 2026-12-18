@@ -39,8 +39,20 @@ async function razorpay(env,method,path,body){
     method,headers:{Authorization:`Basic ${auth}`,"Content-Type":"application/json"},
     body:body?JSON.stringify(body):undefined,
   });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data?.error?.description||`Razorpay error (${response.status})`);
+     const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const err = data?.error || {};
+    throw new Error(JSON.stringify({
+      httpStatus: response.status,
+      code: err.code || null,
+      description: err.description || null,
+      reason: err.reason || null,
+      source: err.source || null,
+      step: err.step || null,
+      field: err.field || null,
+    }));
+  }
+
   return data;
 }
 async function markPaid(db,client,orderId,paymentId){
@@ -98,7 +110,7 @@ export async function handlePaymentApi(request,db,env,client){
     const amount=Math.round(plan.price*100);
     if(!Number.isSafeInteger(amount)||amount<100)return json({error:"Invalid plan amount."},400);
     let order;try{
-      order=await razorpay(env,"POST","/orders",{amount,currency:"INR",receipt:`ns_${auth.user.id}_${Date.now().toString(36)}`,notes:{userId:String(auth.user.id),planId:plan.id}});
+      order=await razorpay(env,"POST","/orders",{amount,currency:"INR",receipt:`ns_${Date.now().toString(36)}_${crypto.randomUUID().slice(0,8)}`,notes:{userId:String(auth.user.id),planId:plan.id}});
     }catch(error){console.error("[payments] order failed:",error?.message);return json({error:"Could not start the payment. Please try again."},502)}
     if(!order?.id)return json({error:"Payment provider returned an invalid order."},502);
     await db.collection("payments").insertOne({_id:crypto.randomUUID(),user_id:auth.user.id,plan_id:plan.id,plan_name:plan.name,days:plan.days,amount,currency:"INR",order_id:order.id,status:"created",created_at:new Date()});
