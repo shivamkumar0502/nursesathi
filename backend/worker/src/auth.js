@@ -158,6 +158,7 @@ export async function authenticateRequest(request, db, secret) {
 }
 
 export function publicUser(user) {
+  const premiumUntil = Number(user.premiumUntil ?? user.premium_until ?? 0);
   return {
     id: user._id ?? user.id,
     name: user.name,
@@ -166,7 +167,10 @@ export function publicUser(user) {
     state: user.state || "",
     role: user.role || "user",
     isBlocked: Boolean(user.isBlocked ?? user.is_blocked),
-    premiumUntil: Number(user.premiumUntil ?? user.premium_until ?? 0),
+    premiumUntil,
+    // Keep the frontend premium badge/status in sync with the same expiry
+    // timestamp that the API uses to authorize premium course content.
+    isPremium: Number.isFinite(premiumUntil) && premiumUntil > Date.now(),
     createdAt: user.createdAt ?? user.created_at,
   };
 }
