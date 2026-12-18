@@ -31,7 +31,7 @@ workers_dev = true
 [env.staging.vars]
 APP_ENV = "staging"
 MONGODB_DATABASE = "nursesathi_staging"
-CORS_ORIGIN = "http://localhost:5173"
+CORS_ORIGIN = "https://nursesathi.in,http://localhost:5173"
 
 [[env.staging.durable_objects.bindings]]
 name = "MONGODB_CONNECTION"
