@@ -9,7 +9,7 @@ function fakeDb(data={}) {
     const rows=data[name]||[];
     const matches=(row,filter)=>Object.entries(filter).every(([k,v])=>{
       if(k==="$or")return v.some(part=>matches(row,part));
-      if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.hasOwn(v,"$ne"))return row[k]!==v.$ne;
+      if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.hasOwn(v,"$ne"))return Array.isArray(row[k])?!row[k].includes(v.$ne):row[k]!==v.$ne;
       return row[k]===v;
     });
     const evaluate=(value,row)=>{
