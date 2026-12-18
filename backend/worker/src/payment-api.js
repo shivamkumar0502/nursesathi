@@ -64,7 +64,7 @@ async function markPaid(db,orderId,paymentId){
   if(!payment)return null;
 
   const rawId=String(payment.user_id);
-  const numericId=/^\\d+$/.test(rawId)?Number(rawId):null;
+  const numericId=/^\d+$/.test(rawId)?Number(rawId):null;
   const userFilter=numericId===null
     ? {_id:payment.user_id}
     : {$or:[{_id:numericId},{_id:payment.user_id},{id:numericId}]};
