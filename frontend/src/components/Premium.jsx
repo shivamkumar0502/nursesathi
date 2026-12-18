@@ -95,8 +95,24 @@ function OnlinePlans({ onPaid }) {
               const d = await post('/payments/verify', resp);
               replaceUser(d.user);
               resolve();
-            } catch (e) {
-              reject(e);
+            } catch (verifyError) {
+              // Checkout succeeded, but the verify request may have failed in transit.
+              // Give the signed Razorpay webhook time to activate Premium before asking
+              // the student to contact support. Never ask them to pay again here.
+              try {
+                for (let attempt = 0; attempt < 12; attempt += 1) {
+                  const status = await get(`/payments/status?orderId=${encodeURIComponent(resp.razorpay_order_id)}`);
+                  if (status.status === 'paid') {
+                    replaceUser(status.user);
+                    resolve();
+                    return;
+                  }
+                  await new Promise((done) => window.setTimeout(done, 1000));
+                }
+                reject(new Error('Payment received, but Premium activation is still pending. Please do not pay again. Refresh your account in a minute or contact our helpline with your payment ID.'));
+              } catch {
+                reject(new Error('We could not confirm this payment yet. Please do not pay again. Contact our helpline with your payment ID.'));
+              }
             }
           },
           modal: { ondismiss: () => reject(new Error('')) },
