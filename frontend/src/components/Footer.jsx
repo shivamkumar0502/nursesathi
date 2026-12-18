@@ -3,6 +3,7 @@ import { ArrowUp, BookOpen, Briefcase, FileText, Heart, Trophy } from 'lucide-re
 
 const FOOTER_LINKS = [
   { to: '/', label: 'Home' },
+  { to: '/about', label: 'About NurseSathi' },
   { to: '/tests', label: 'Mock Tests' },
   { to: '/classes', label: 'Video Classes' },
   { to: '/notes', label: 'Study Notes' },
