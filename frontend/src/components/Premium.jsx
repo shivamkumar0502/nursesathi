@@ -151,8 +151,10 @@ export function PremiumModal({ onClose, itemTitle = '' }) {
 
   const title = site?.premiumTitle || 'Premium';
   const benefits = site?.premiumBenefits || [];
-  const helpline = site?.helpline || '';
-  const whatsappNumber = site?.premiumWhatsapp || '9528934865';
+  // Use the current support number consistently for both WhatsApp and calls.
+  // This intentionally overrides stale values saved in the site's settings.
+  const helpline = '9528934865';
+  const whatsappNumber = '9528934865';
   const msg = `Hi, I want ${title}.${user ? ` My account email: ${user.email}.` : ''}${itemTitle ? ` (For: ${itemTitle})` : ''}`;
   const wa = whatsappLink(whatsappNumber, msg);
 
