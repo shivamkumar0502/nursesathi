@@ -55,29 +55,59 @@ async function razorpay(env,method,path,body){
 
   return data;
 }
-async function markPaid(db,client,orderId,paymentId){
-  const session=client?.startSession?.();
-  if(!session)throw new Error("MongoDB transaction session is unavailable");
-  let result=null;
-  try{
-    await session.withTransaction(async()=>{
-      const payments=db.collection("payments"),users=db.collection("users");
-      const update=await payments.updateOne({order_id:orderId,status:"created"},{$set:{status:"paid",payment_id:paymentId,paid_at:new Date()}},{session});
-      const payment=await payments.findOne({order_id:orderId},{session});
-      if(!payment){result=null;return;}
-      if(update.modifiedCount===1){
-        const uid=String(payment.user_id),n=/^\d+$/.test(uid)?Number(uid):null;
-        const filter=n===null?{_id:payment.user_id}:{$or:[{_id:n},{_id:payment.user_id},{id:n}]};
-        const user=await users.findOne(filter,{session});
-        if(!user)throw new Error("Payment owner account not found");
-        const current=Number(user.premium_until??user.premiumUntil??0);
-        const premiumUntil=Math.max(Date.now(),Number.isFinite(current)?current:0)+Number(payment.days)*DAY_MS;
-        await users.updateOne(filter,{$set:{premium_until:premiumUntil,premiumUntil,updated_at:new Date(),updatedAt:new Date()}},{session});
-      }
-      result=payment;
-    });
-    return result;
-  }finally{await session.endSession();}
+// Apply a captured payment without MongoDB multi-document transactions.
+// Shared/free MongoDB tiers may not support transactions. The user document stores
+// the order ID atomically with the premium extension, making webhook retries safe.
+async function markPaid(db,orderId,paymentId){
+  const payments=db.collection("payments"),users=db.collection("users");
+  const payment=await payments.findOne({order_id:orderId});
+  if(!payment)return null;
+
+  const rawId=String(payment.user_id);
+  const numericId=/^\\d+$/.test(rawId)?Number(rawId):null;
+  const userFilter=numericId===null
+    ? {_id:payment.user_id}
+    : {$or:[{_id:numericId},{_id:payment.user_id},{id:numericId}]};
+  const now=Date.now();
+  const days=Number(payment.days);
+  if(!Number.isInteger(days)||days<1)throw new Error("Payment has an invalid premium duration");
+
+  // One atomic update both extends access and records that this order was applied.
+  // A duplicate webhook cannot extend the same order twice.
+  await users.updateOne(
+    {...userFilter,premiumPaymentOrderIds:{$ne:orderId}},
+    [{$set:{
+      premiumUntil:{
+        $add:[
+          {$max:[{$ifNull:["$premium_until",{$ifNull:["$premiumUntil",0]}]},now]},
+          days*DAY_MS
+        ]
+      },
+      premium_until:{
+        $add:[
+          {$max:[{$ifNull:["$premium_until",{$ifNull:["$premiumUntil",0]}]},now]},
+          days*DAY_MS
+        ]
+      },
+      premiumPaymentOrderIds:{
+        $setUnion:[{$ifNull:["$premiumPaymentOrderIds",[]]},[orderId]]
+      },
+      updatedAt:new Date(now),
+      updated_at:new Date(now)
+    }}]
+  );
+
+  const owner=await users.findOne(userFilter,{projection:{_id:1,premiumPaymentOrderIds:1}});
+  if(!owner)throw new Error("Payment owner account not found");
+  if(!Array.isArray(owner.premiumPaymentOrderIds)||!owner.premiumPaymentOrderIds.includes(orderId)){
+    throw new Error("Premium entitlement could not be applied to the payment owner");
+  }
+
+  await payments.updateOne(
+    {order_id:orderId,status:{$ne:"paid"}},
+    {$set:{status:"paid",payment_id:paymentId,paid_at:new Date(now)}}
+  );
+  return await payments.findOne({order_id:orderId});
 }
 export async function handlePaymentApi(request,db,env,client){
   const url=new URL(request.url),path=url.pathname,method=request.method;
@@ -96,7 +126,7 @@ export async function handlePaymentApi(request,db,env,client){
     const payment=event?.payload?.payment?.entity;
     if(["payment.captured","order.paid"].includes(event.event)&&payment?.order_id&&payment?.id){
       const row=await db.collection("payments").findOne({order_id:payment.order_id});
-      if(row)await markPaid(db,client,payment.order_id,payment.id);
+      if(row)await markPaid(db,payment.order_id,payment.id);
     }
     return json({ok:true});
   }
@@ -139,7 +169,7 @@ export async function handlePaymentApi(request,db,env,client){
     if(!row||String(row.user_id)!==String(auth.user.id))return json({error:"Payment not found."},404);
     if(!safeEqual(await hmac(env.RAZORPAY_KEY_SECRET,`${orderId}|${paymentId}`),signature))
       return json({error:"Payment could not be verified. If money was taken, contact the helpline."},400);
-    await markPaid(db,client,orderId,paymentId);
+    await markPaid(db,orderId,paymentId);
     const raw=String(auth.user.id),n=/^\d+$/.test(raw)?Number(raw):null;
     const fresh=await db.collection("users").findOne(n===null?{_id:raw}:{$or:[{_id:n},{_id:raw},{id:n}]});
     return json({ok:true,user:publicUser(fresh)});
