@@ -7,11 +7,35 @@ const secret="worker-payment-test-secret-at-least-32-characters";
 function fakeDb(data={}) {
   return {collection(name) {
     const rows=data[name]||[];
-    const matches=(row,filter)=>Object.entries(filter).every(([k,v])=>k==="$or"?v.some(part=>matches(row,part)):row[k]===v);
+    const matches=(row,filter)=>Object.entries(filter).every(([k,v])=>{
+      if(k==="$or")return v.some(part=>matches(row,part));
+      if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.hasOwn(v,"$ne"))return row[k]!==v.$ne;
+      return row[k]===v;
+    });
+    const evaluate=(value,row)=>{
+      if(typeof value==="string"&&value.startsWith("$"))return row[value.slice(1)];
+      if(Array.isArray(value))return value.map(item=>evaluate(item,row));
+      if(value&&typeof value==="object"){
+        if(Object.hasOwn(value,"$ifNull")){const first=evaluate(value.$ifNull[0],row);return first??evaluate(value.$ifNull[1],row);}
+        if(Object.hasOwn(value,"$max"))return Math.max(...value.$max.map(item=>Number(evaluate(item,row))||0));
+        if(Object.hasOwn(value,"$add"))return value.$add.reduce((sum,item)=>sum+Number(evaluate(item,row)),0);
+        if(Object.hasOwn(value,"$setUnion"))return [...new Set(value.$setUnion.flatMap(item=>{const result=evaluate(item,row);return Array.isArray(result)?result:[result];}))];
+      }
+      return value;
+    };
     return {
       async findOne(filter={}) { return rows.find(row=>matches(row,filter))||null; },
       async insertOne(row) { rows.push(row); return {insertedId:row._id}; },
-      async updateOne(filter,update) { const row=rows.find(row=>matches(row,filter)); if(!row)return {matchedCount:0,modifiedCount:0}; Object.assign(row,update.$set||{}); return {matchedCount:1,modifiedCount:1}; },
+      async updateOne(filter,update) {
+        const row=rows.find(item=>matches(item,filter));
+        if(!row)return {matchedCount:0,modifiedCount:0};
+        if(Array.isArray(update)){
+          for(const stage of update){
+            if(stage.$set)for(const [key,value] of Object.entries(stage.$set))row[key]=evaluate(value,row);
+          }
+        }else Object.assign(row,update.$set||{});
+        return {matchedCount:1,modifiedCount:1};
+      },
     };
   }};
 }
