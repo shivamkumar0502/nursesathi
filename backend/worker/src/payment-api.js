@@ -21,6 +21,12 @@ function cleanPlans(list){
     .filter(p=>p.id&&p.name&&Number.isInteger(p.days)&&p.days>0&&Number.isFinite(p.price)&&p.price>=1);
 }
 function parse(value,fallback){if(value===undefined||value===null||value==="")return fallback;if(typeof value!=="string")return value;try{return JSON.parse(value)}catch{return fallback}}
+// Razorpay rejects receipts longer than 40 characters. New users have UUID ids
+// (36 chars), so the user id is kept in notes.userId and the receipt stays short.
+function receiptFor(userId){
+  const rand=crypto.getRandomValues(new Uint8Array(6));
+  return `ns_${String(userId).replace(/-/g,"").slice(0,12)}_${Date.now().toString(36)}_${hex(rand)}`.slice(0,40);
+}
 async function currentUser(request,db,secret){
   const auth=await authenticateRequest(request,db,secret);
   if(!auth){const hasToken=(request.headers.get("Authorization")||"").startsWith("Bearer ");return {response:json(hasToken?{error:"Your session is no longer active. Please log in again.",code:"SESSION_REPLACED"}:{error:"Please log in to continue.",code:"UNAUTHENTICATED"},401)}};
@@ -98,7 +104,7 @@ export async function handlePaymentApi(request,db,env,client){
     const amount=Math.round(plan.price*100);
     if(!Number.isSafeInteger(amount)||amount<100)return json({error:"Invalid plan amount."},400);
     let order;try{
-      order=await razorpay(env,"POST","/orders",{amount,currency:"INR",receipt:`ns_${auth.user.id}_${Date.now().toString(36)}`,notes:{userId:String(auth.user.id),planId:plan.id}});
+      order=await razorpay(env,"POST","/orders",{amount,currency:"INR",receipt:receiptFor(auth.user.id),notes:{userId:String(auth.user.id),planId:plan.id}});
     }catch(error){console.error("[payments] order failed:",error?.message);return json({error:"Could not start the payment. Please try again."},502)}
     if(!order?.id)return json({error:"Payment provider returned an invalid order."},502);
     await db.collection("payments").insertOne({_id:crypto.randomUUID(),user_id:auth.user.id,plan_id:plan.id,plan_name:plan.name,days:plan.days,amount,currency:"INR",order_id:order.id,status:"created",created_at:new Date()});

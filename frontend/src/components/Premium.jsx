@@ -95,7 +95,7 @@ function OnlinePlans({ onPaid }) {
               const d = await post('/payments/verify', resp);
               replaceUser(d.user);
               resolve();
-            } catch (verifyError) {
+            } catch {
               // Checkout succeeded, but the verify request may have failed in transit.
               // Give the signed Razorpay webhook time to activate Premium before asking
               // the student to contact support. Never ask them to pay again here.

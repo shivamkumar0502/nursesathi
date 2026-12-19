@@ -7,7 +7,7 @@ workers_dev = true
 [vars]
 APP_ENV = "production"
 MONGODB_DATABASE = "nursesathi"
-CORS_ORIGIN = "https://nursesathi.in"
+CORS_ORIGIN = "https://nursesathi.in,https://www.nursesathi.in"
 
 [[durable_objects.bindings]]
 name = "MONGODB_CONNECTION"
