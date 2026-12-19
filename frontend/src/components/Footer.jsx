@@ -51,13 +51,13 @@ export default function Footer() {
     <footer ref={ref} className="hero-3d relative mt-4 text-nurse-100 md:mt-2">
       {/* Heartbeat divider */}
       <svg className="pointer-events-none absolute left-0 top-2 h-10 w-full" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 24 H170 l6 -8 l6 8 H200 l5 8 l8 -30 l8 36 l6 -14 H400" fill="none" stroke="rgb(52 211 153 / 0.2)" strokeWidth="2" />
+        <path d="M0 24 H170 l6 -8 l6 8 H200 l5 8 l8 -30 l8 36 l6 -14 H400" fill="none" stroke="rgb(239 68 68 / 0.25)" strokeWidth="2" />
         <path
           className="ecg-path"
           pathLength="1"
           d="M0 24 H170 l6 -8 l6 8 H200 l5 8 l8 -30 l8 36 l6 -14 H400"
           fill="none"
-          stroke="#34d399"
+          stroke="#ef4444"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -70,7 +70,7 @@ export default function Footer() {
           <Link to="/" className="inline-flex items-center gap-3" aria-label={`${s.brandName || ''} ${s.brandHighlight || ''} home`}>
             <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-600 p-[2px] shadow-[0_6px_14px_-4px_rgba(0,0,0,0.6)]">
               <img
-                src="/nursesathi-logo.jpeg"
+                src="/nursesathi-logo.webp"
                 alt=""
                 className="h-12 w-12 rounded-full bg-white object-contain"
                 loading="lazy"
@@ -87,7 +87,7 @@ export default function Footer() {
           {exams.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2 text-xs font-bold" aria-label="Exams covered">
               {exams.map((e) => (
-                <li key={e} className="rounded-lg border border-nurse-600/70 bg-nurse-950/50 px-2.5 py-1 text-nurse-100 shadow-[0_2px_0_#051e30]">
+                <li key={e} className="rounded-lg border border-nurse-600/70 bg-nurse-950/50 px-2.5 py-1 text-nurse-100 shadow-[0_2px_0_#0a1a44]">
                   {e}
                 </li>
               ))}
@@ -115,7 +115,7 @@ export default function Footer() {
             {helpline && (
               <a
                 href={`tel:${helpline}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-nurse-600 bg-nurse-950/40 px-4 text-sm font-bold text-white shadow-[0_4px_0_#051e30] transition-transform active:translate-y-1 active:shadow-none"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-nurse-600 bg-nurse-950/40 px-4 text-sm font-bold text-white shadow-[0_4px_0_#0a1a44] transition-transform active:translate-y-1 active:shadow-none"
               >
                 <Phone className="h-4 w-4" /> Call {s.helpline}
               </a>

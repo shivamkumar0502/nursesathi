@@ -89,7 +89,7 @@ function OnlinePlans({ onPaid }) {
           name: order.name || 'Premium',
           description: `${plan.name} Premium`,
           prefill: order.prefill,
-          theme: { color: '#0e5a85' },
+          theme: { color: '#1a3a9e' },
           handler: async (resp) => {
             try {
               const d = await post('/payments/verify', resp);

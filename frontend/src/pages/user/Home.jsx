@@ -43,13 +43,13 @@ export default function Home() {
             <div className="hero-grid" />
             <div className="tilt-glare" />
 
-            <div className="relative mb-5 h-28 w-28 sm:h-32 sm:w-32 md:h-36 md:w-36" style={{ transformStyle: 'preserve-3d' }}>
+            <div className="relative mb-5 h-36 w-36 sm:h-40 sm:w-40 md:h-44 md:w-44" style={{ transformStyle: 'preserve-3d' }}>
               <span className="orbit" aria-hidden="true" />
               <span className="orbit orbit-2" aria-hidden="true" />
               <div className="medal relative h-full w-full rounded-full bg-gradient-to-b from-amber-300 to-amber-600 p-[3px] shadow-[0_18px_30px_-10px_rgba(0,0,0,0.6)]">
                 <div className="h-full w-full overflow-hidden rounded-full bg-white p-1">
                   <img
-                    src="/nursesathi-logo.jpeg"
+                    src="/nursesathi-logo.webp"
                     alt="Nurse Sathi — Together for a Better Future"
                     className="h-full w-full rounded-full object-contain"
                     fetchPriority="high"
@@ -60,14 +60,14 @@ export default function Home() {
 
             <div className="z-lift-1 relative">
               {s.heroKicker && <p className="text-xs font-semibold text-nurse-200 md:text-sm">{s.heroKicker}</p>}
-              <h2 className="mt-1 font-display text-3xl font-extrabold leading-none tracking-tight text-white [text-shadow:0_3px_0_#051e30,0_10px_24px_rgba(0,0,0,0.45)] md:text-5xl">
+              <h2 className="mt-1 font-display text-3xl font-extrabold leading-none tracking-tight text-white [text-shadow:0_3px_0_#0a1a44,0_10px_24px_rgba(0,0,0,0.45)] md:text-5xl">
                 {s.brandName} <span className="text-amber-400">{s.brandHighlight}</span>
               </h2>
               {s.heroSubtitle && <p className="mt-2 text-xs font-bold text-amber-300 md:text-sm">{s.heroSubtitle}</p>}
             </div>
 
             {s.heroRibbon && (
-              <div className="z-lift-1 relative mt-3 rounded-full bg-amber-400 px-3.5 py-1 text-[11px] font-extrabold text-nurse-950 shadow-[0_4px_0_#b45309]">
+              <div className="z-lift-1 relative mt-3 rounded-md border-2 border-amber-400 bg-gradient-to-b from-red-500 to-red-700 px-4 py-1 text-xs font-extrabold italic text-white shadow-[0_4px_0_#7f1d1d]">
                 {s.heroRibbon}
               </div>
             )}
@@ -83,7 +83,7 @@ export default function Home() {
               <path
                 d="M0 34 H120 l8 -6 l8 6 H160 l6 10 l10 -40 l10 50 l8 -20 H250 l8 -8 l10 8 H400"
                 fill="none"
-                stroke="rgb(52 211 153 / 0.18)"
+                stroke="rgb(239 68 68 / 0.22)"
                 strokeWidth="2"
               />
               <path
@@ -91,7 +91,7 @@ export default function Home() {
                 pathLength="1"
                 d="M0 34 H120 l8 -6 l8 6 H160 l6 10 l10 -40 l10 50 l8 -20 H250 l8 -8 l10 8 H400"
                 fill="none"
-                stroke="#34d399"
+                stroke="#ef4444"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -203,7 +203,7 @@ export default function Home() {
 
       {/* Motto */}
       {s.mottoText && (
-        <div className="hero-3d rounded-2xl border border-nurse-800 p-4 text-center text-sm font-semibold text-white shadow-[0_5px_0_#051e30] md:p-5 md:text-base">
+        <div className="hero-3d rounded-2xl border border-nurse-800 p-4 text-center text-sm font-semibold text-white shadow-[0_5px_0_#0a1a44] md:p-5 md:text-base">
           {s.mottoText}
           {s.mottoSub && <div className="mt-0.5 text-[10px] font-normal text-nurse-300 md:text-xs">{s.mottoSub}</div>}
         </div>
