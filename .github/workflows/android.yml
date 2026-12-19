@@ -8,17 +8,20 @@ on:
         required: false
         default: "1.0.0"
   push:
-    branches: [main, feat/android-app]
+    branches: [main, feat/app-folder]
     paths:
-      - "android/**"
+      - "app/**"
       - ".github/workflows/android.yml"
+
+permissions:
+  contents: write   # to save the built .aab on the app-builds branch
 
 jobs:
   build:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: android
+        working-directory: app
     env:
       # Every Play upload needs a bigger versionCode; the run number always grows.
       ANDROID_VERSION_CODE: ${{ github.run_number }}
@@ -43,7 +46,7 @@ jobs:
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
             echo "SIGNED=true" >> "$GITHUB_ENV"
           else
-            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: building a debug APK for testing only (not for Play Store)."
+            echo "::notice::No signing secrets: building an unsigned .aab (sign it with the upload key before Play upload)."
             echo "SIGNED=false" >> "$GITHUB_ENV"
           fi
 
@@ -55,9 +58,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon bundleRelease assembleRelease
 
-      - name: Build debug APK (testing only)
+      - name: Build unsigned Play Store bundle (.aab)
         if: env.SIGNED != 'true'
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon bundleRelease assembleDebug
 
       - name: Show the signing fingerprint (for assetlinks.json)
         env:
@@ -74,8 +77,22 @@ jobs:
         with:
           name: nursesathi-android-${{ env.ANDROID_VERSION_NAME }}-${{ github.run_number }}
           path: |
-            android/app/build/outputs/bundle/release/*.aab
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/apk/debug/*.apk
+            app/app/build/outputs/bundle/release/*.aab
+            app/app/build/outputs/apk/release/*.apk
+            app/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Save the .aab on the app-builds branch
+        if: github.event_name != 'pull_request'
+        run: |
+          out="$RUNNER_TEMP/builds"
+          git clone --depth 1 --branch app-builds "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$out" 2>/dev/null || {
+            mkdir -p "$out" && cd "$out" && git init -q -b app-builds && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" && cd -; }
+          name="nursesathi-${ANDROID_VERSION_NAME}-build${ANDROID_VERSION_CODE}"
+          [ "$SIGNED" = "true" ] && suffix="signed" || suffix="unsigned"
+          cp app/build/outputs/bundle/release/app-release.aab "$out/${name}-${suffix}.aab"
+          cd "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Build ${ANDROID_VERSION_CODE} (${ANDROID_VERSION_NAME}, ${suffix})" && git push -q origin app-builds
