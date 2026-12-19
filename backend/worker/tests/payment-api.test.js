@@ -100,3 +100,17 @@ test("verified payment grants Premium once and is safe to retry",async()=>{
   assert.equal(second.status,200);
   assert.equal(user.premium_until,granted,"duplicate verification must not extend Premium again");
 });
+
+test("Razorpay receipt stays within 40 characters for UUID user ids",async()=>{
+  const user={_id:"3f2b8c1e-5a9d-4e7b-9c0a-1d2e3f4a5b6c",email:"new@example.com",name:"New Student",role:"user",activeSessionId:"uuid-session"};
+  const token=await signToken(user,secret,"uuid-session");
+  const db=fakeDb({users:[user],settings:[{key:"site",value:{premiumPlans:[{id:"3m",name:"3 Months",days:90,price:299}]}}],payments:[]});
+  const oldFetch=globalThis.fetch;let sent=null;
+  globalThis.fetch=async(url,init)=>{sent=JSON.parse(init.body);return new Response(JSON.stringify({id:"order_uuid_1"}),{status:200,headers:{"content-type":"application/json"}});};
+  try{
+    const response=await handlePaymentApi(new Request("https://worker.test/api/payments/order",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({planId:"3m"})}),db,{JWT_SECRET:secret,RAZORPAY_KEY_ID:"rzp_test_key",RAZORPAY_KEY_SECRET:"razorpay-secret"});
+    assert.equal(response.status,201);
+    assert.ok(sent.receipt.length<=40,`receipt too long: ${sent.receipt.length}`);
+    assert.equal(sent.notes.userId,user._id);
+  }finally{globalThis.fetch=oldFetch;}
+});
