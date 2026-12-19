@@ -120,7 +120,7 @@ export default function Header() {
       <div className="shell flex items-center justify-between gap-3 py-2.5">
         <Link to="/" className="flex min-w-0 items-center space-x-2.5 transition-transform active:scale-95">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400 bg-white shadow-md">
-            <img src="/nursesathi-logo.jpeg" alt="Nurse Sathi logo" className="h-full w-full object-contain" />
+            <img src="/nursesathi-logo.webp" alt="Nurse Sathi logo" className="h-full w-full object-contain" />
           </div>
           <div>
             <div className="flex items-center space-x-1.5">

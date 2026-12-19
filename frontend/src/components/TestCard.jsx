@@ -11,7 +11,7 @@ export default function TestCard({ test, rounded = 'rounded-2xl', extraAction })
   const locked = test.isFree === false && user && !user.isPremium && user.role !== 'admin';
   return (
     <article
-      className={`relative flex h-full flex-col overflow-hidden border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md ${rounded}`}
+      className={`relative flex h-full flex-col overflow-hidden card-3d border border-slate-200 bg-white p-4 transition-transform duration-200 [@media(hover:hover)]:hover:-translate-y-1 ${rounded}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
