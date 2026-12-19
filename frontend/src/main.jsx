@@ -6,6 +6,9 @@ import { AuthProvider } from './lib/auth';
 import { SiteProvider } from './lib/site';
 import { NotificationProvider } from './lib/notifications';
 import './index.css';
+import { markDeviceTier } from './lib/motion';
+
+markDeviceTier();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

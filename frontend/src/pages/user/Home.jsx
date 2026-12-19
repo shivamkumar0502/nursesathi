@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, Flame, ChevronRight, Briefcase } from 'lucide-react';
 import { useSite } from '../../lib/site';
@@ -7,6 +8,13 @@ import Icon, { COLORS } from '../../components/Icon';
 import TestCard from '../../components/TestCard';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, CardSkeleton } from '../../components/ui';
+import { usePauseOffscreen, useTilt } from '../../lib/motion';
+
+// Darker shade of each tile colour, used as the visible "side" of the 3D key.
+const KEY_EDGE = {
+  blue: '#1d4ed8', rose: '#be123c', emerald: '#047857', orange: '#c2410c', pink: '#be185d',
+  sky: '#0369a1', violet: '#6d28d9', amber: '#b45309', teal: '#0f766e', slate: '#334155',
+};
 
 export default function Home() {
   const { site } = useSite();
@@ -18,40 +26,79 @@ export default function Home() {
   const last = mine.data?.attempts?.[0];
   const s = site || {};
   useTitle('');
+  const heroRef = useRef(null);
+  useTilt(heroRef, { max: 7 });
+  usePauseOffscreen(heroRef);
 
   return (
     <div className="page">
       {/* Hero + tiles: stacked on phones/portrait tablets, side by side on landscape tablets */}
       <div className="space-y-4 md:space-y-6 lg:grid lg:grid-cols-5 lg:gap-6 lg:space-y-0">
-        {/* Brand hero card */}
-        <section className="relative flex flex-col justify-center overflow-hidden rounded-3xl border border-nurse-700/60 bg-gradient-to-b from-nurse-900 via-nurse-800 to-nurse-900 p-5 text-center text-white shadow-xl md:p-8 lg:col-span-2">
-          <div className="pointer-events-none absolute right-0 top-0 -mr-8 -mt-8 h-32 w-32 rounded-full bg-amber-400/10 blur-2xl" />
-          <div className="pointer-events-none absolute bottom-0 left-0 -mb-8 -ml-8 h-32 w-32 rounded-full bg-nurse-500/20 blur-2xl" />
+        {/* Brand hero: tilts in 3D on desktop, logo medal + ECG trace */}
+        <div className="scene lg:col-span-2">
+          <section
+            ref={heroRef}
+            className="tilt hero-3d relative flex h-full flex-col items-center justify-center overflow-hidden rounded-[28px] border border-nurse-700/60 px-5 pb-16 pt-8 text-center text-white shadow-[0_30px_60px_-30px_rgba(5,30,48,0.9)] md:px-8 md:pb-[4.5rem]"
+          >
+            <div className="hero-grid" />
+            <div className="tilt-glare" />
 
-          <div className="relative mx-auto mb-3 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400 bg-white p-1 shadow-lg sm:h-32 sm:w-32 md:h-36 md:w-36">
-            <img
-              src="/nursesathi-logo.jpeg"
-              alt="Nurse Sathi — Together for a Better Future"
-              className="h-full w-full rounded-full object-contain"
-              fetchPriority="high"
-            />
-          </div>
-
-          <div className="mb-2 inline-block rounded-xl border border-nurse-600/60 bg-nurse-950/90 px-4 py-1.5 shadow-inner md:px-8 md:py-2.5">
-            <div className="text-[11px] font-extrabold uppercase tracking-widest text-nurse-200">{s.heroKicker}</div>
-            <h2 className="text-xl font-black uppercase tracking-tight text-white md:text-3xl">
-              {s.brandName} <span className="text-amber-400">{s.brandHighlight}</span>
-            </h2>
-            <div className="text-[11px] font-bold text-amber-300">{s.heroSubtitle}</div>
-          </div>
-
-          {s.heroRibbon && (
-            <div className="mx-auto block w-fit rounded-full bg-amber-400 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-nurse-950 shadow-sm">
-              {s.heroRibbon}
+            <div className="relative mb-5 h-28 w-28 sm:h-32 sm:w-32 md:h-36 md:w-36" style={{ transformStyle: 'preserve-3d' }}>
+              <span className="orbit" aria-hidden="true" />
+              <span className="orbit orbit-2" aria-hidden="true" />
+              <div className="medal relative h-full w-full rounded-full bg-gradient-to-b from-amber-300 to-amber-600 p-[3px] shadow-[0_18px_30px_-10px_rgba(0,0,0,0.6)]">
+                <div className="h-full w-full overflow-hidden rounded-full bg-white p-1">
+                  <img
+                    src="/nursesathi-logo.jpeg"
+                    alt="Nurse Sathi — Together for a Better Future"
+                    className="h-full w-full rounded-full object-contain"
+                    fetchPriority="high"
+                  />
+                </div>
+              </div>
             </div>
-          )}
-          <p className="mt-2 text-xs font-medium text-nurse-200 md:text-sm">{s.heroDescription}</p>
-        </section>
+
+            <div className="z-lift-1 relative">
+              {s.heroKicker && <p className="text-xs font-semibold text-nurse-200 md:text-sm">{s.heroKicker}</p>}
+              <h2 className="mt-1 font-display text-3xl font-extrabold leading-none tracking-tight text-white [text-shadow:0_3px_0_#051e30,0_10px_24px_rgba(0,0,0,0.45)] md:text-5xl">
+                {s.brandName} <span className="text-amber-400">{s.brandHighlight}</span>
+              </h2>
+              {s.heroSubtitle && <p className="mt-2 text-xs font-bold text-amber-300 md:text-sm">{s.heroSubtitle}</p>}
+            </div>
+
+            {s.heroRibbon && (
+              <div className="z-lift-1 relative mt-3 rounded-full bg-amber-400 px-3.5 py-1 text-[11px] font-extrabold text-nurse-950 shadow-[0_4px_0_#b45309]">
+                {s.heroRibbon}
+              </div>
+            )}
+            {s.heroDescription && <p className="relative mt-3 max-w-xs text-xs font-medium text-nurse-200 md:text-sm">{s.heroDescription}</p>}
+
+            {/* Heartbeat trace */}
+            <svg
+              className="pointer-events-none absolute inset-x-0 bottom-2 h-10 w-full md:h-12"
+              viewBox="0 0 400 60"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M0 34 H120 l8 -6 l8 6 H160 l6 10 l10 -40 l10 50 l8 -20 H250 l8 -8 l10 8 H400"
+                fill="none"
+                stroke="rgb(52 211 153 / 0.18)"
+                strokeWidth="2"
+              />
+              <path
+                className="ecg-path"
+                pathLength="1"
+                d="M0 34 H120 l8 -6 l8 6 H160 l6 10 l10 -40 l10 50 l8 -20 H250 l8 -8 l10 8 H400"
+                fill="none"
+                stroke="#34d399"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </section>
+        </div>
 
         {/* Preparation module tiles */}
         <div className="lg:col-span-3 lg:flex lg:flex-col">
@@ -62,13 +109,13 @@ export default function Home() {
             </h3>
             <span className="text-[11px] font-medium text-slate-500">{s.modulesBadge}</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-3 md:gap-4 lg:flex-1 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 pb-1 sm:grid-cols-3 md:grid-cols-3 md:gap-4 lg:flex-1 lg:grid-cols-3">
             {(s.modules || []).map((m, i) => {
               const c = COLORS[m.color] || COLORS.blue;
               const external = /^https?:\/\//.test(m.link || '');
               const inner = (
                 <>
-                  <div className={`mb-2 flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-md ${c.bg}`}>
+                  <div className={`key-icon mb-2 flex h-12 w-12 items-center justify-center rounded-xl text-white ${c.bg}`}>
                     <Icon name={m.icon} className="h-6 w-6" />
                   </div>
                   <span className="text-xs font-bold leading-tight text-slate-800">{m.label}</span>
@@ -76,13 +123,14 @@ export default function Home() {
                 </>
               );
               const cls =
-                'flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-nurse-300 hover:shadow-md active:scale-95 sm:p-4 lg:justify-center';
+                'key-3d flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-3 text-center sm:p-4 lg:justify-center';
+              const style = { '--key-edge': KEY_EDGE[m.color] || KEY_EDGE.blue };
               return external ? (
-                <a key={i} href={m.link} target="_blank" rel="noreferrer" className={cls}>
+                <a key={i} href={m.link} target="_blank" rel="noreferrer" className={cls} style={style}>
                   {inner}
                 </a>
               ) : (
-                <Link key={i} to={m.link || '/'} className={cls}>
+                <Link key={i} to={m.link || '/'} className={cls} style={style}>
                   {inner}
                 </Link>
               );
@@ -93,7 +141,7 @@ export default function Home() {
 
       {/* Last attempt */}
       {last && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 p-4 text-white shadow-lg">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 p-4 text-white shadow-[0_5px_0_#0f766e,0_16px_24px_-14px_rgba(15,118,110,0.7)]">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">Recent Attempt</span>
@@ -155,7 +203,7 @@ export default function Home() {
 
       {/* Motto */}
       {s.mottoText && (
-        <div className="rounded-2xl border border-nurse-800 bg-nurse-900 p-3 text-center text-xs font-semibold text-white shadow md:p-4 md:text-sm">
+        <div className="hero-3d rounded-2xl border border-nurse-800 p-4 text-center text-sm font-semibold text-white shadow-[0_5px_0_#051e30] md:p-5 md:text-base">
           {s.mottoText}
           {s.mottoSub && <div className="mt-0.5 text-[10px] font-normal text-nurse-300 md:text-xs">{s.mottoSub}</div>}
         </div>
