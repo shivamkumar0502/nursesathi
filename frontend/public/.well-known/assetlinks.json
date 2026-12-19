@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.nursesathi.app",
+      "sha256_cert_fingerprints": [
+        "E5:25:EB:6A:3B:83:E3:AD:9E:08:11:23:FB:DA:2D:ED:04:B2:72:20:F5:A1:27:7E:23:25:D5:B9:97:44:BD:E2"
+      ]
+    }
+  }
+]

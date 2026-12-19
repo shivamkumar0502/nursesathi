@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---- App identity (change ONLY before the first Play Store upload) ----
+def appId = 'in.nursesathi.app'
+def siteHost = 'nursesathi.in'
+def startUrl = "https://${siteHost}/"
+
+// Release signing comes from environment variables (GitHub Actions secrets).
+def keystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
+def hasReleaseKey = keystoreFile && new File(keystoreFile).exists()
+
+android {
+    namespace 'in.nursesathi.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId appId
+        minSdk 23
+        targetSdk 36
+        // CI passes a growing build number; every Play upload needs a higher versionCode.
+        versionCode((System.getenv('ANDROID_VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0'
+
+        manifestPlaceholders = [
+            hostName       : siteHost,
+            defaultUrl     : startUrl,
+            launcherName   : 'Nurse Sathi',
+        ]
+        resValue 'string', 'app_name', 'Nurse Sathi'
+        // Digital Asset Links: lets the app open the site full screen (no address bar).
+        resValue 'string', 'asset_statements', """
+            [{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"],
+               \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://${siteHost}\\" } }]
+        """
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            release {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKey) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}
