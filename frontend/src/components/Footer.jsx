@@ -138,6 +138,14 @@ export default function Footer() {
               Made for nursing aspirants <Heart className="h-3 w-3 fill-rose-500 text-rose-500" />
             </span>
           </p>
+          <nav aria-label="Legal" className="flex items-center gap-4 font-semibold">
+            <Link to="/privacy" className="py-2 text-nurse-100 underline-offset-4 hover:text-amber-300 hover:underline">
+              Privacy policy
+            </Link>
+            <Link to="/delete-account" className="py-2 text-nurse-100 underline-offset-4 hover:text-amber-300 hover:underline">
+              Delete account
+            </Link>
+          </nav>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
