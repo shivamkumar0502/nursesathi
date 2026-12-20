@@ -3,7 +3,7 @@
 Play Store app for https://nursesathi.in, built as a Trusted Web Activity: the live website opens full screen inside the app, so website updates reach the app without a new release.
 
 - Package: `in.nursesathi.app` (never change after the first Play upload)
-- Target SDK 36 (Android 16), min SDK 23
+- Target SDK 36 (Android 16), min SDK 24
 - Built by `.github/workflows/android.yml` on every push to `app/**` or by **Actions → Run workflow**
   - With the `ANDROID_KEYSTORE_*` secrets set: a signed `.aab`
   - Without them: an unsigned `.aab`, to be signed with the upload key
