@@ -3,7 +3,7 @@ name: Validate .aab
 on:
   push:
     branches: [app-builds]
-    paths: ["*.aab"]
+    paths: ["*.aab", ".github/workflows/validate-aab.yml"]
 
 jobs:
   validate:
