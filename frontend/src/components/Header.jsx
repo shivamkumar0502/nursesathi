@@ -122,16 +122,16 @@ export default function Header() {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400 bg-white shadow-md">
             <img src="/nursesathi-logo.webp" alt="Nurse Sathi logo" className="h-full w-full object-contain" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center space-x-1.5">
-              <h1 className="text-lg font-black leading-tight tracking-tight text-white">
+              <h1 className="whitespace-nowrap text-lg font-black leading-tight tracking-tight text-white">
                 {site?.brandName ?? 'NURSE'} <span className="text-amber-400">{site?.brandHighlight ?? 'SATHI'}</span>
               </h1>
               {site?.showLiveBadge !== false && (
                 <span className="animate-pulse rounded-full bg-red-500 px-1.5 text-[10px] font-bold uppercase tracking-wider">Live</span>
               )}
             </div>
-            <p className="max-w-[200px] truncate text-[10px] font-medium tracking-wide text-nurse-200 min-[400px]:max-w-none">
+            <p className="truncate text-[10px] font-medium tracking-wide text-nurse-200">
               {site?.headerTagline ?? ''}
             </p>
           </div>
