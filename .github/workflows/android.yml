@@ -8,7 +8,7 @@ on:
         required: false
         default: "1.0.0"
   push:
-    branches: [main, feat/app-folder]
+    branches: [main, "feat/**", "fix/**"]
     paths:
       - "app/**"
       - ".github/workflows/android.yml"
