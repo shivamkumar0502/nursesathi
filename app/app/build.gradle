@@ -3,7 +3,10 @@ plugins {
 }
 
 // ---- App identity (change ONLY before the first Play Store upload) ----
-def appId = 'in.nursesathi.app'
+def appId = 'com.nursesathi.app'
+// Bump both before every Play upload (versionCode must always grow).
+def appVersionCode = 7
+def appVersionName = '1.0.1'
 def siteHost = 'nursesathi.in'
 def startUrl = "https://${siteHost}/"
 
@@ -12,16 +15,16 @@ def keystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
 def hasReleaseKey = keystoreFile && new File(keystoreFile).exists()
 
 android {
-    namespace 'in.nursesathi.app'
+    namespace 'com.nursesathi.app'
     compileSdk 36
 
     defaultConfig {
         applicationId appId
         minSdk 24
         targetSdk 36
-        // CI passes a growing build number; every Play upload needs a higher versionCode.
-        versionCode((System.getenv('ANDROID_VERSION_CODE') ?: '1') as int)
-        versionName System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0'
+        // A manual CI run can override these; otherwise the values above are used.
+        versionCode((System.getenv('ANDROID_VERSION_CODE') ?: "${appVersionCode}") as int)
+        versionName System.getenv('ANDROID_VERSION_NAME') ?: appVersionName
 
         manifestPlaceholders = [
             hostName       : siteHost,

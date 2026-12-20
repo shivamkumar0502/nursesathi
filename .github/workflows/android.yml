@@ -3,10 +3,12 @@ name: Android app (Play Store build)
 on:
   workflow_dispatch:
     inputs:
-      version_name:
-        description: "Version shown on Play Store (e.g. 1.0.1)"
+      version_code:
+        description: "Override versionCode (leave empty to use app/app/build.gradle)"
         required: false
-        default: "1.0.0"
+      version_name:
+        description: "Override versionName (leave empty to use app/app/build.gradle)"
+        required: false
   push:
     branches: [main, "feat/**", "fix/**"]
     paths:
@@ -23,11 +25,16 @@ jobs:
       run:
         working-directory: app
     env:
-      # Every Play upload needs a bigger versionCode; the run number always grows.
-      ANDROID_VERSION_CODE: ${{ github.run_number }}
-      ANDROID_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+      # Empty = use appVersionCode / appVersionName from app/app/build.gradle
+      ANDROID_VERSION_CODE: ${{ github.event.inputs.version_code }}
+      ANDROID_VERSION_NAME: ${{ github.event.inputs.version_name }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read app version
+        run: |
+          [ -n "$ANDROID_VERSION_CODE" ] || echo "ANDROID_VERSION_CODE=$(grep -oP "appVersionCode = \K[0-9]+" app/build.gradle)" >> "$GITHUB_ENV"
+          [ -n "$ANDROID_VERSION_NAME" ] || echo "ANDROID_VERSION_NAME=$(grep -oP "appVersionName = '\K[^']+" app/build.gradle)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
