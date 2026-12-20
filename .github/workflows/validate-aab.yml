@@ -9,22 +9,18 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - name: Get bundletool
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download --repo google/bundletool --pattern 'bundletool-all-*.jar' --output bundletool.jar
-      - name: Validate newest .aab
+      - name: Validate every signed .aab
         run: |
-          f=$(git log -1 --name-only --pretty=format: -- '*.aab' | grep aab | tail -1)
-          echo "::notice title=File::$f"
-          java -jar bundletool.jar validate --bundle="$f" > validate.txt 2>&1 && echo "::notice title=bundletool validate::OK" || { echo "::error title=bundletool validate::$(tail -3 validate.txt | tr '\n' ' ')"; exit 1; }
-          m=$(java -jar bundletool.jar dump manifest --bundle="$f")
-          for a in 'package=' 'android:versionCode=' 'android:versionName=' 'android:minSdkVersion=' 'android:targetSdkVersion='; do
-            v=$(echo "$m" | grep -o "$a\"[^\"]*\"" | head -1); echo "::notice title=Manifest::$v"; done
-          if jarsigner -verify "$f" | grep -q "jar verified"; then
-            echo "::notice title=Signature::$(keytool -printcert -jarfile "$f" | grep -E 'Owner|SHA256:' | tr -s ' ' | tr '\n' ' ')"
-          else
-            echo "::warning title=Signature::not signed"
-          fi
+          for f in *signed.aab; do
+            case "$f" in *unsigned.aab) continue;; esac
+            java -jar bundletool.jar validate --bundle="$f" > v.txt 2>&1 && echo "::notice title=$f validate::OK" || { echo "::error title=$f validate::$(tail -3 v.txt | tr '\n' ' ')"; exit 1; }
+            m=$(java -jar bundletool.jar dump manifest --bundle="$f")
+            echo "::notice title=$f manifest::$(echo "$m" | grep -oE '(package|android:versionCode|android:targetSdkVersion|android:minSdkVersion)="[^"]*"' | sort -u | tr '\n' ' ')"
+            jarsigner -verify "$f" | grep -q "jar verified" && echo "::notice title=$f signature::$(keytool -printcert -jarfile "$f" | grep -E 'SHA256:' | head -1 | tr -s ' ')" || echo "::error title=$f signature::NOT signed"
+          done
