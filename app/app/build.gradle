@@ -5,8 +5,8 @@ plugins {
 // ---- App identity (change ONLY before the first Play Store upload) ----
 def appId = 'com.nursesathi.app'
 // Bump both before every Play upload (versionCode must always grow).
-def appVersionCode = 7
-def appVersionName = '1.0.1'
+def appVersionCode = 10
+def appVersionName = '1.0.0.1'
 def siteHost = 'nursesathi.in'
 def startUrl = "https://${siteHost}/"
 
