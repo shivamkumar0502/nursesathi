@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Upload, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Upload, Trash2, ImagePlus } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
-import { post, put, del } from '../../lib/api';
+import { post, put, del, fileUrl, uploadQuestionImage, imageFileError, IMAGE_TYPES } from '../../lib/api';
 import { Loader, ErrorBox, Empty } from '../../components/ui';
 import { Modal, Field, LinesInput, ConfirmButton, PageTitle, Badge, useToast } from '../../components/admin/ui';
 
@@ -14,6 +14,7 @@ const blank = {
   topic: '',
   level: 'Moderate',
   question: '',
+  imageUrl: '',
   options: LETTERS.slice(0, 4).map((id) => ({ id, text: '' })),
   correctAnswer: 'A',
   explanation: [],
@@ -28,6 +29,25 @@ function QuestionForm({ testId, initial, onClose, onSaved }) {
   const [f, setF] = useState(initial);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
+
+  const onPickImage = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const problem = imageFileError(file);
+    setErr(problem);
+    if (problem) return;
+    setImageBusy(true);
+    try {
+      const uploaded = await uploadQuestionImage(file);
+      setF((cur) => ({ ...cur, imageUrl: uploaded.url }));
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setImageBusy(false);
+    }
+  };
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
 
   const setOption = (i, text) => setF({ ...f, options: f.options.map((o, j) => (j === i ? { ...o, text } : o)) });
@@ -105,6 +125,28 @@ function QuestionForm({ testId, initial, onClose, onSaved }) {
         <Field label="Question *">
           <textarea className="input" rows={3} required value={f.question} onChange={set('question')} />
         </Field>
+        <div>
+          <div className="label">Question image (optional)</div>
+          {f.imageUrl && (
+            <img
+              src={fileUrl(f.imageUrl)}
+              alt="Question preview"
+              className="mb-2 max-h-56 rounded-xl border border-slate-200 bg-white object-contain"
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="btn-light cursor-pointer px-3 py-1.5 text-xs">
+              <ImagePlus className="h-3.5 w-3.5" /> {imageBusy ? 'Uploading…' : f.imageUrl ? 'Change image' : 'Upload image'}
+              <input type="file" accept={IMAGE_TYPES.join(',')} className="hidden" onChange={onPickImage} disabled={imageBusy} />
+            </label>
+            {f.imageUrl && (
+              <button type="button" onClick={() => setF({ ...f, imageUrl: '' })} className="text-xs font-bold text-rose-600">
+                Remove image
+              </button>
+            )}
+            <span className="text-[11px] text-slate-400">JPG, PNG or WebP, max 2 MB</span>
+          </div>
+        </div>
 
         <div>
           <div className="label">Options * — pick the correct one</div>
@@ -192,7 +234,7 @@ function QuestionForm({ testId, initial, onClose, onSaved }) {
           <button type="button" onClick={onClose} className="btn-light">
             Cancel
           </button>
-          <button disabled={busy} className="btn-primary">
+          <button disabled={busy || imageBusy} className="btn-primary">
             {busy ? 'Saving…' : 'Save question'}
           </button>
         </div>
@@ -219,13 +261,48 @@ const SAMPLE_IMPORT = `[
     "priorityNursingTip": "Check aPTT before and after.",
     "examTip": "Heparin → protamine; warfarin → vitamin K.",
     "highYieldKeyPoints": ["1 mg protamine neutralises about 100 units heparin"]
+  },
+  {
+    "subject": "Medical-Surgical Nursing",
+    "topic": "Oxygen Therapy",
+    "level": "Moderate",
+    "question": "Identify the oxygen delivery device shown in the image:",
+    "imageUrl": "q2.jpg",
+    "options": [
+      { "id": "A", "text": "Venturi mask" },
+      { "id": "B", "text": "High-flow nasal cannula" },
+      { "id": "C", "text": "Non-rebreather mask" },
+      { "id": "D", "text": "Simple face mask" }
+    ],
+    "correctAnswer": "B",
+    "explanation": ["It gives heated, humidified oxygen at a high flow through a nasal cannula."]
   }
 ]`;
+
+// "q2.jpg" in the JSON means one of the chosen files; links are used as they are.
+const isLink = (v) => /^https?:\/\//i.test(v) || v.startsWith('/api/');
 
 function ImportBox({ testId, onClose, onDone }) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
+  const [files, setFiles] = useState([]);
+  const [progress, setProgress] = useState('');
+  const uploaded = useRef(new Map()); // File -> url, so a retry does not upload the same image twice
+
+  const onPickFiles = (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
+    const problem = picked.map(imageFileError).find(Boolean);
+    setErr(problem || '');
+    if (problem) return;
+    setFiles((cur) => {
+      const byName = new Map(cur.map((f) => [f.name.toLowerCase(), f]));
+      picked.forEach((f) => byName.set(f.name.toLowerCase(), f));
+      return [...byName.values()];
+    });
+  };
+
   const run = async () => {
     setErr('');
     let list;
@@ -235,18 +312,73 @@ function ImportBox({ testId, onClose, onDone }) {
       setErr('This is not valid JSON. Check commas and brackets.');
       return;
     }
+    if (!Array.isArray(list)) {
+      setErr('The JSON must be a list: start with [ and end with ].');
+      return;
+    }
+    // Check every image name before uploading anything.
+    const byName = new Map(files.map((f) => [f.name.toLowerCase(), f]));
+    const needed = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const image = list[i]?.imageUrl;
+      if (!image) continue;
+      if (typeof image !== 'string') {
+        setErr(`Question ${i + 1}: imageUrl must be text.`);
+        return;
+      }
+      if (isLink(image.trim())) continue;
+      const file = byName.get(image.trim().toLowerCase());
+      if (!file) {
+        setErr(`Question ${i + 1}: image "${image}" is not in the chosen files.`);
+        return;
+      }
+      needed.add(file);
+    }
     try {
-      const d = await post(`/admin/tests/${testId}/questions/import`, list);
+      let n = 0;
+      for (const file of needed) {
+        n += 1;
+        setProgress(`Uploading image ${n} of ${needed.size}…`);
+        if (!uploaded.current.has(file)) uploaded.current.set(file, (await uploadQuestionImage(file)).url);
+      }
+      setProgress('Importing…');
+      const body = list.map((q) => {
+        const file = typeof q?.imageUrl === 'string' && byName.get(q.imageUrl.trim().toLowerCase());
+        return file ? { ...q, imageUrl: uploaded.current.get(file) } : q;
+      });
+      const d = await post(`/admin/tests/${testId}/questions/import`, body);
       toast(`${d.imported} questions added`);
       onDone();
     } catch (e) {
       setErr(e.message);
+      setProgress('');
     }
   };
   return (
     <Modal title="Add many questions at once" onClose={onClose} wide>
       <p className="mb-2 text-sm text-slate-600">Paste a JSON list of questions in this shape. They are added to the end of the test.</p>
       <pre className="mb-3 max-h-40 overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] text-slate-100">{SAMPLE_IMPORT}</pre>
+      <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="btn-light cursor-pointer px-3 py-1.5 text-xs">
+            <ImagePlus className="h-3.5 w-3.5" /> Choose images
+            <input type="file" multiple accept={IMAGE_TYPES.join(',')} className="hidden" onChange={onPickFiles} disabled={!!progress} />
+          </label>
+          {files.length > 0 && (
+            <>
+              <span className="text-xs font-bold text-emerald-700">{files.length} chosen</span>
+              <button type="button" onClick={() => setFiles([])} disabled={!!progress} className="text-xs font-bold text-rose-600">
+                Clear
+              </button>
+            </>
+          )}
+        </div>
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          For image questions, put the file name in <b>imageUrl</b> (like &quot;q2.jpg&quot;) and choose the same files here. An https:// image link also
+          works. JPG, PNG or WebP, max 2 MB each.
+        </p>
+        {files.length > 0 && <p className="mt-1 max-h-16 overflow-auto break-all text-[11px] text-slate-600">{files.map((f) => f.name).join(', ')}</p>}
+      </div>
       {err && <ErrorBox message={err} />}
       <textarea
         className="input mt-2 font-mono text-xs"
@@ -259,8 +391,8 @@ function ImportBox({ testId, onClose, onDone }) {
         <button onClick={onClose} className="btn-light">
           Cancel
         </button>
-        <button onClick={run} disabled={!text.trim()} className="btn-primary">
-          Import
+        <button onClick={run} disabled={!text.trim() || !!progress} className="btn-primary">
+          {progress || 'Import'}
         </button>
       </div>
     </Modal>
@@ -310,6 +442,14 @@ export default function QuestionsPage() {
                 <Badge color={q.level === 'Hard' ? 'red' : q.level === 'Easy' ? 'green' : 'amber'}>{q.level}</Badge>
               </div>
               <div className="mt-1 text-sm font-semibold text-slate-900">{q.question}</div>
+              {q.imageUrl && (
+                <img
+                  src={fileUrl(q.imageUrl)}
+                  alt="Question"
+                  loading="lazy"
+                  className="mt-2 max-h-28 rounded-lg border border-slate-200 bg-white object-contain"
+                />
+              )}
               <div className="mt-1 grid gap-x-4 text-xs text-slate-500 sm:grid-cols-2">
                 {q.options.map((o) => (
                   <span key={o.id} className={o.id === q.correctAnswer ? 'font-bold text-emerald-700' : ''}>

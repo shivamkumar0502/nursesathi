@@ -264,6 +264,7 @@ async function ensureSchema() {
   // premium_until = end of the student's paid access, in milliseconds since 1970 (null = free user).
   await addColumnIfMissing('users', 'premium_until', (t) => t.bigInteger('premium_until').nullable());
   await addColumnIfMissing('tests', 'is_free', (t) => t.boolean('is_free').notNullable().defaultTo(true));
+  await addColumnIfMissing('questions', 'image_url', (t) => t.string('image_url', 1000).notNullable().defaultTo(''));
   await addColumnIfMissing('classes', 'thumbnail_url', (t) => t.string('thumbnail_url', 1000).notNullable().defaultTo(''));
 
   if (!(await s.hasTable('jobs'))) {

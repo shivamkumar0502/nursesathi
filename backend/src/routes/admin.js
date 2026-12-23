@@ -275,6 +275,13 @@ const questionSchema = z
     topic: z.string().max(160).optional().default(''),
     level: z.enum(['Easy', 'Moderate', 'Hard']).default('Moderate'),
     question: z.string().trim().min(3).max(5000),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(1000)
+      .optional()
+      .default('')
+      .refine((v) => !v || v.startsWith('/api/uploads/') || /^https:\/\//i.test(v), 'must be an uploaded image or a link starting with https://'),
     options: z
       .array(z.object({ id: z.string().trim().min(1).max(4), text: z.string().trim().min(1).max(1000) }))
       .min(2)

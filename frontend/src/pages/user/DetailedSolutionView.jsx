@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSwipe, useKeys } from '../../lib/gestures';
+import QuestionImage from '../../components/QuestionImage';
 import { ArrowLeft, CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight, Sparkles, Lightbulb, Stethoscope } from 'lucide-react';
 
 export default function DetailedSolutionView({
@@ -161,6 +162,7 @@ export default function DetailedSolutionView({
 
           {/* Exam Tag line in italics */}
           <div className="mt-1 text-[11px] font-medium italic text-[#991b1b]/80">({activeQuestion.exam})</div>
+          {activeQuestion.imageUrl && <QuestionImage key={activeQuestion.id} src={activeQuestion.imageUrl} />}
         </div>
 
         {/* 2. Metadata Badges (Subject, Topic, Level) */}
