@@ -122,17 +122,25 @@ export async function openFile(url, { download = false, filename = 'document.pdf
 
 export const uploadPdf = (file) => uploadFile(file, 'pdf', 'application/pdf');
 
-// Video thumbnails: JPG, PNG or WebP up to 2 MB.
+// Video thumbnails and question images: JPG, PNG or WebP up to 2 MB.
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const uploadImage = (file) => uploadFile(file, 'image', IMAGE_TYPES.includes(file.type) ? file.type : 'image/jpeg');
+export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const uploadImage = (file, name) => uploadFile(file, 'image', IMAGE_TYPES.includes(file.type) ? file.type : 'image/jpeg', name);
+// Stored under a neutral name: the original one ("hfnc.jpg") could give the answer away in the image link.
+export const uploadQuestionImage = (file) => uploadImage(file, 'question');
+export const imageFileError = (file) => {
+  if (!IMAGE_TYPES.includes(file.type)) return `${file.name}: must be a JPG, PNG or WebP image.`;
+  if (file.size > IMAGE_MAX_BYTES) return `${file.name}: must be 2 MB or smaller.`;
+  return '';
+};
 
-async function uploadFile(file, kind, contentType) {
+async function uploadFile(file, kind, contentType, name = file.name || kind) {
   const headers = { Accept: 'application/json', 'Content-Type': contentType };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
-    res = await fetch(`${BASE}/api/admin/uploads/${kind}?filename=${encodeURIComponent(file.name || kind)}`, {
+    res = await fetch(`${BASE}/api/admin/uploads/${kind}?filename=${encodeURIComponent(name)}`, {
       method: 'POST',
       headers,
       body: file,

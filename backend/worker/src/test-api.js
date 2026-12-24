@@ -25,7 +25,7 @@ const testDto = (t, questionCount, attemptsCount = 0) => ({
 const questionDto = (q, withAnswers = false) => {
   const out = { id: idOf(q), testId: q.test_id, qNum: q.q_num, exam: q.exam_ref || "",
     subject: q.subject || "", topic: q.topic || "", level: q.level || "Moderate",
-    question: q.question, options: parsed(q.options, []) };
+    question: q.question, imageUrl: q.image_url || "", options: parsed(q.options, []) };
   if (withAnswers) Object.assign(out, { correctAnswer: q.correct_answer,
     explanation: parsed(q.explanation, []), whyOtherOptionsWrong: parsed(q.why_wrong, []),
     priorityNursingTip: q.nursing_tip || "", examTip: q.exam_tip || "",

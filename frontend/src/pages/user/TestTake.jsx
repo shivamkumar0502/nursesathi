@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { get, post } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { Loader, ErrorBox } from '../../components/ui';
 import { PremiumModal } from '../../components/Premium';
 import TestTakingView from './TestTakingView';
@@ -20,6 +21,7 @@ function loadProgress(id, durationMinutes) {
 export default function TestTake() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [needsPremium, setNeedsPremium] = useState(false);
@@ -106,6 +108,7 @@ export default function TestTake() {
         test={data.test}
         questions={data.questions}
         endsAt={session.endsAt}
+        watermark={[user?.name, user?.email].filter(Boolean).join(' • ')}
         initialAnswers={session.answers}
         initialMarked={session.marked}
         onProgress={saveProgress}

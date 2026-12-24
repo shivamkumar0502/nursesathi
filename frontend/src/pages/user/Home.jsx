@@ -49,8 +49,8 @@ export default function Home() {
               <div className="medal relative h-full w-full rounded-full bg-gradient-to-b from-amber-300 to-amber-600 p-[3px] shadow-[0_18px_30px_-10px_rgba(0,0,0,0.6)]">
                 <div className="h-full w-full overflow-hidden rounded-full bg-white p-1">
                   <img
-                    src="/nursesathi-logo.webp"
-                    alt="Nurse Sathi — Together for a Better Future"
+                    src="/nursesathi-logo-v2.webp"
+                    alt="Nurse Sathi — Nursing Exam Coaching"
                     className="h-full w-full rounded-full object-contain"
                     fetchPriority="high"
                   />

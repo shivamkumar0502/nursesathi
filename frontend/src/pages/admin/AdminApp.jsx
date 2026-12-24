@@ -54,7 +54,7 @@ function Sidebar({ compact = false, onNavigate, onClose }) {
   return (
     <aside className={`pt-safe flex h-full flex-col bg-nurse-950 text-nurse-100 ${compact ? 'w-[72px] items-center' : 'w-64'}`}>
       <div className={`flex items-center gap-2 border-b border-white/10 py-4 ${compact ? 'justify-center px-2' : 'px-5'}`}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-amber-400 bg-white text-lg">🩺</div>
+        <img src="/nursesathi-logo-v2.webp" alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-amber-400 bg-white object-contain" />
         {!compact && (
           <div className="flex-1">
             <div className="text-sm font-black text-white">

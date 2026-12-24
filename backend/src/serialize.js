@@ -72,6 +72,7 @@ function question(q, withAnswers = true) {
     topic: q.topic || '',
     level: q.level || 'Moderate',
     question: q.question,
+    imageUrl: q.image_url || '',
     options: db.fromJson(q.options, []),
   };
   if (!withAnswers) return base;
@@ -95,6 +96,7 @@ function questionToRow(body, testId) {
     topic: body.topic || '',
     level: body.level || 'Moderate',
     question: body.question,
+    image_url: body.imageUrl || '',
     options: db.toJson(body.options),
     correct_answer: body.correctAnswer,
     explanation: db.toJson(body.explanation || []),

@@ -70,7 +70,7 @@ export default function Footer() {
           <Link to="/" className="inline-flex items-center gap-3" aria-label={`${s.brandName || ''} ${s.brandHighlight || ''} home`}>
             <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-600 p-[2px] shadow-[0_6px_14px_-4px_rgba(0,0,0,0.6)]">
               <img
-                src="/nursesathi-logo.webp"
+                src="/nursesathi-logo-v2.webp"
                 alt=""
                 className="h-12 w-12 rounded-full bg-white object-contain"
                 loading="lazy"

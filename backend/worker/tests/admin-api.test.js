@@ -208,3 +208,72 @@ test("admin can reset a UUID user's active device and the action is audited", as
   assert.equal(audit[0].action, "admin_device_reset");
   assert.equal(audit[0].target_user_id, "student-uuid");
 });
+
+function questionDb(admin) {
+  const saved = [];
+  let counter = 0;
+  return { saved, db: { collection(name) {
+    if (name === "users") return { async findOne() { return admin; } };
+    if (name === "tests") return { async findOne() { return { _id: 5, id: 5, title: "NORCET", is_published: true }; } };
+    if (name === "_counters") return {
+      async updateOne(filter, update) {
+        if (update.$max) counter = Math.max(counter, update.$max.value);
+        if (update.$inc) counter += update.$inc.value;
+      },
+      async findOne() { return { value: counter }; },
+    };
+    if (name === "questions") return {
+      find() {
+        const cursor = { sort: () => cursor, limit: () => cursor, async toArray() { return saved; }, async next() { return saved.at(-1) || null; } };
+        return cursor;
+      },
+      async insertMany(docs) { saved.push(...docs); },
+      async findOne() { return saved[0]; },
+      async updateOne(_filter, update) { Object.assign(saved[0], update.$set); },
+    };
+    throw new Error("Unexpected collection: " + name);
+  } } };
+}
+const adminUser = { _id: 1, id: 1, role: "admin", is_blocked: false, activeSessionId: "test-session" };
+const sampleQuestion = (extra = {}) => ({ question: "Identify the device:", options: [{ id: "A", text: "Mask" }, { id: "B", text: "HFNC" }], correctAnswer: "B", ...extra });
+async function send(db, path, method, body) {
+  const token = await signToken(adminUser, secret, "test-session");
+  return handleAdminApi(new Request("https://worker.test/api/admin" + path, {
+    method, headers: { Authorization: "Bearer " + token }, body: body && JSON.stringify(body),
+  }), db, { JWT_SECRET: secret });
+}
+
+test("bulk import stores question images and gives every question its own id", async () => {
+  const { db, saved } = questionDb(adminUser);
+  const uploaded = "/api/files/images/abc-123-question.jpg";
+  const first = await send(db, "/tests/5/questions/import", "POST", [
+    sampleQuestion({ imageUrl: uploaded }), sampleQuestion({ imageUrl: "https://cdn.example.com/a b.jpg".replace(" ", "%20") }), sampleQuestion(),
+  ]);
+  assert.equal(first.status, 201);
+  assert.equal((await first.json()).imported, 3);
+  await send(db, "/tests/5/questions/import", "POST", [sampleQuestion()]);
+  assert.deepEqual(saved.map((q) => q._id), [1, 2, 3, 4]);
+  assert.deepEqual(saved.map((q) => q.q_num), [1, 2, 3, 4]);
+  const list = await (await send(db, "/tests/5/questions", "GET")).json();
+  assert.deepEqual(list.questions.map((q) => q.imageUrl), [uploaded, "https://cdn.example.com/a%20b.jpg", "", ""]);
+});
+
+test("bulk import refuses unusable image links and saves nothing", async () => {
+  for (const imageUrl of ["photo.jpg", "http://example.com/a.jpg", "javascript:alert(1)", "/api/files/pdfs/a.pdf", 7]) {
+    const { db, saved } = questionDb(adminUser);
+    const response = await send(db, "/tests/5/questions/import", "POST", [sampleQuestion(), sampleQuestion({ imageUrl })]);
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /^Question 2: imageUrl/);
+    assert.equal(saved.length, 0);
+  }
+});
+
+test("editing a question can replace and remove its image", async () => {
+  const { db } = questionDb(adminUser);
+  await send(db, "/tests/5/questions/import", "POST", [sampleQuestion()]);
+  const image = "/api/files/images/new-question.png";
+  const added = await (await send(db, "/questions/1", "PUT", sampleQuestion({ imageUrl: image }))).json();
+  assert.equal(added.question.imageUrl, image);
+  const removed = await (await send(db, "/questions/1", "PUT", sampleQuestion({ imageUrl: "" }))).json();
+  assert.equal(removed.question.imageUrl, "");
+});

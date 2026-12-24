@@ -35,7 +35,7 @@ const testDto = (t, questionCount = 0, attemptsCount = 0) => ({
 });
 const questionDto = (q) => ({
   id: idOf(q), testId: q.test_id, qNum: q.q_num, exam: q.exam_ref || "", subject: q.subject || "",
-  topic: q.topic || "", level: q.level || "Moderate", question: q.question,
+  topic: q.topic || "", level: q.level || "Moderate", question: q.question, imageUrl: q.image_url || "",
   options: parsed(q.options, []), correctAnswer: q.correct_answer,
   explanation: parsed(q.explanation, []), whyOtherOptionsWrong: parsed(q.why_wrong, []),
   priorityNursingTip: q.nursing_tip || "", examTip: q.exam_tip || "",
@@ -57,6 +57,17 @@ function testRow(b) {
     tags:JSON.stringify(b.tags || []), description:b.description || "", is_published:b.isPublished ?? true,
     is_featured:b.isFeatured ?? true, is_free:b.isFree ?? true, sort_order:b.sortOrder ?? 0 };
 }
+// A question image is either an uploaded file (/api/files/images/...) or an https link.
+// http:// is refused because browsers block it on the https site.
+const IMAGE_URL=/^(?:\/api\/files\/images\/[a-z0-9_-]+\.(?:jpg|png|webp)|https:\/\/[^\s"'<>]+)$/i;
+function validImageUrl(v) {
+  return v === undefined || v === null || v === "" || (typeof v === "string" && v.length <= 1000 && IMAGE_URL.test(v.trim()));
+}
+const IMAGE_ERROR="imageUrl must be an uploaded image or a link starting with https://";
+function questionError(q) {
+  if (!validateQuestion(q)) return "invalid question data.";
+  return validImageUrl(q.imageUrl) ? "" : IMAGE_ERROR;
+}
 function validateQuestion(q) {
   return validObject(q) && text(q.question,5000,3) && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 8
     && q.options.every(o => validObject(o) && text(o.id,4,1) && text(o.text,1000,1))
@@ -66,20 +77,22 @@ function validateQuestion(q) {
 }
 function questionRow(q,testId,qNum) {
   return { test_id:testId, q_num:q.qNum || qNum, exam_ref:q.exam || "", subject:q.subject || "", topic:q.topic || "",
-    level:q.level || "Moderate", question:q.question.trim(), options:JSON.stringify(q.options),
+    level:q.level || "Moderate", question:q.question.trim(), image_url:(q.imageUrl || "").trim(), options:JSON.stringify(q.options),
     correct_answer:q.correctAnswer, explanation:JSON.stringify(q.explanation || []),
     why_wrong:JSON.stringify(q.whyOtherOptionsWrong || []), nursing_tip:q.priorityNursingTip || "",
     exam_tip:q.examTip || "", key_points:JSON.stringify(q.highYieldKeyPoints || []) };
 }
-async function nextId(db, collectionName) {
+// Reserves `count` ids in one step and returns the first one.
+async function reserveIds(db, collectionName, count) {
   const latest = await db.collection(collectionName).find({}, {projection:{_id:1,id:1}}).sort({_id:-1}).limit(1).next();
   const seed = Math.max(Number(latest?._id)||0, Number(latest?.id)||0);
   const counters = db.collection("_counters");
   await counters.updateOne({_id:collectionName}, {$max:{value:seed}}, {upsert:true});
-  await counters.updateOne({_id:collectionName}, {$inc:{value:1}}, {upsert:true});
+  await counters.updateOne({_id:collectionName}, {$inc:{value:count}}, {upsert:true});
   const counter = await counters.findOne({_id:collectionName});
-  return counter.value;
+  return counter.value-count+1;
 }
+const nextId = (db, collectionName) => reserveIds(db, collectionName, 1);
 async function requireAdmin(request,db,secret) {
   const auth = await authenticateRequest(request, db, secret);
   if (!auth) {
@@ -307,11 +320,12 @@ export async function handleAdminApi(request,db,env) {
       const bulk=action==="questions/import";
       const list=bulk?(Array.isArray(body)?body:body?.questions):[body];
       if(!Array.isArray(list)||!list.length||list.length>(bulk?500:1))return json({error:bulk?"Send 1 to 500 questions.":"Invalid question data."},400);
-      for(let i=0;i<list.length;i++)if(!validateQuestion(list[i]))return json({error:`Question ${i+1}: invalid question data.`},400);
+      for(let i=0;i<list.length;i++){const problem=questionError(list[i]);if(problem)return json({error:`Question ${i+1}: ${problem}`},400);}
       const last=await db.collection("questions").find({test_id:id}).sort({q_num:-1}).limit(1).next();
       let qNum=Number(last?.q_num||0)+1;
       const docs=[];
-      for(const q of list){const qid=await nextId(db,"questions");docs.push({_id:qid,id:qid,...questionRow(q,id,qNum++),created_at:new Date()});}
+      let qid=await reserveIds(db,"questions",list.length);
+      for(const q of list){docs.push({_id:qid,id:qid,...questionRow(q,id,qNum++),created_at:new Date()});qid++;}
       await db.collection("questions").insertMany(docs);
       return bulk?json({imported:docs.length},201):json({question:questionDto(docs[0])},201);
     }
@@ -321,7 +335,7 @@ export async function handleAdminApi(request,db,env) {
     const id=Number(questionMatch[1]),filter=idFilter(id),existing=await db.collection("questions").findOne(filter);
     if(method==="PUT"){
       if(!existing)return json({error:"Question not found."},404);
-      const b=await readBody(request);if(!validateQuestion(b))return json({error:"Invalid question data."},400);
+      const b=await readBody(request);const problem=questionError(b);if(problem)return json({error:problem==="invalid question data."?"Invalid question data.":problem},400);
       const qNum=b.qNum||existing.q_num;
       await db.collection("questions").updateOne(filter,{$set:questionRow(b,existing.test_id,qNum)});
       return json({question:questionDto(await db.collection("questions").findOne(filter))});

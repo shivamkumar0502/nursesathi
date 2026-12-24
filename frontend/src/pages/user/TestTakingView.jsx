@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSwipe, useKeys } from '../../lib/gestures';
+import { fileUrl } from '../../lib/api';
+import QuestionImage from '../../components/QuestionImage';
+import ExamGuard, { useExamGuard } from '../../components/ExamGuard';
 import { Clock, Bookmark, ChevronLeft, ChevronRight, Grid, CheckCircle2, X, Loader2 } from 'lucide-react';
 
 export default function TestTakingView({
   test,
   questions,
   endsAt,
+  watermark = '',
   initialAnswers = {},
   initialMarked = [],
   onProgress,
@@ -22,6 +26,8 @@ export default function TestTakingView({
   const [showPalette, setShowPalette] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  const guard = useExamGuard();
 
   // Refs keep the latest answers so the auto-submit at time-up sends them all.
   const answersRef = useRef(userAnswers);
@@ -110,7 +116,7 @@ export default function TestTakingView({
   const goPrev = () => setCurrentIdx((p) => Math.max(0, p - 1));
   const goNext = () => setCurrentIdx((p) => Math.min(questions.length - 1, p + 1));
   const swipe = useSwipe({ onLeft: goNext, onRight: goPrev });
-  const anyDialog = showPalette || showSubmitConfirm || showExitConfirm || submitting;
+  const anyDialog = showPalette || showSubmitConfirm || showExitConfirm || submitting || !!guard.reason;
   // Keyboard: A–F or 1–6 pick an option, ← → move, M marks for review
   const pick = (i) => () => currentQ.options[i] && handleSelectOption(currentQ.options[i].id);
   useKeys(
@@ -138,6 +144,12 @@ export default function TestTakingView({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [currentIdx]);
+
+  // Fetch the next question's image early so it is ready on slow internet
+  const nextImage = questions[currentIdx + 1]?.imageUrl;
+  useEffect(() => {
+    if (nextImage) new Image().src = fileUrl(nextImage);
+  }, [nextImage]);
 
   // Palette (number grid) — shown in a bottom sheet on phones, beside the question on tablets
   const paletteBody = (inSheet) => (
@@ -202,7 +214,8 @@ export default function TestTakingView({
   );
 
   return (
-    <div className="relative flex min-h-[100dvh] select-none flex-col bg-slate-50">
+    <div className="relative flex min-h-[100dvh] select-none flex-col bg-slate-50 [-webkit-touch-callout:none] print:hidden">
+      <ExamGuard guard={guard} watermark={watermark} />
       {/* Sticky Top Test Bar */}
       <header className="pt-safe sticky top-0 z-30 border-b border-slate-200 bg-white shadow-sm">
         <div className="mx-auto max-w-md px-4 py-2.5 md:max-w-5xl md:px-6">
@@ -290,6 +303,7 @@ export default function TestTakingView({
               <span className="mr-1.5 text-nurse-700">{currentQ.qNum}.</span>
               {currentQ.question}
             </h2>
+            {currentQ.imageUrl && <QuestionImage key={currentQ.id} src={currentQ.imageUrl} />}
           </div>
 
           {/* Options List */}
