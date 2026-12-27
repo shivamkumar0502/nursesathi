@@ -67,7 +67,7 @@ jobs:
 
       - name: Build unsigned Play Store bundle (.aab)
         if: env.SIGNED != 'true'
-        run: ./gradlew --no-daemon bundleRelease assembleDebug
+        run: ./gradlew --no-daemon bundleRelease assembleRelease assembleDebug
 
       - name: Show the signing fingerprint (for assetlinks.json)
         env:
@@ -99,6 +99,9 @@ jobs:
           name="nursesathi-${ANDROID_VERSION_NAME}-build${ANDROID_VERSION_CODE}"
           [ "$SIGNED" = "true" ] && suffix="signed" || suffix="unsigned"
           cp app/build/outputs/bundle/release/app-release.aab "$out/${name}-${suffix}.aab"
+          # Release APK for testing on a phone (unsigned unless the signing secrets are set)
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          [ -n "$apk" ] && cp "$apk" "$out/${name}-${suffix}.apk"
           cd "$out"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
