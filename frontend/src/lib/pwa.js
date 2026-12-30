@@ -81,13 +81,18 @@ async function resync() {
   if (sub) await saveSubscription(sub);
 }
 
-// 'on' | 'off' | 'blocked' | 'unavailable'
+// 'on' | 'off' | 'blocked' | 'unavailable' | 'hidden' (server cannot send right now)
 export async function pushStatus() {
   if (!pushSupported()) return 'unavailable';
   if (Notification.permission === 'denied') return 'blocked';
   const reg = await navigator.serviceWorker.getRegistration();
   if (!reg) return 'unavailable';
-  return Notification.permission === 'granted' && (await reg.pushManager.getSubscription()) ? 'on' : 'off';
+  if (Notification.permission === 'granted' && (await reg.pushManager.getSubscription())) return 'on';
+  // Offer the button only when the server can really send.
+  return get('/push/key').then(
+    () => 'off',
+    () => 'hidden'
+  );
 }
 
 const keyBytes = (key) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

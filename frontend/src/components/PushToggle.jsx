@@ -18,7 +18,7 @@ export default function PushToggle({ compact = false }) {
     };
   }, []);
 
-  if (!status || (compact && status !== 'off' && !error)) return null;
+  if (!status || status === 'hidden' || (compact && status !== 'off' && !error)) return null;
 
   const change = async () => {
     setBusy(true);
