@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { useNotifications } from '../lib/notifications';
 import { timeAgo } from '../lib/format';
 import { NAV_ITEMS } from './BottomNav';
+import PushToggle from './PushToggle';
 
 const typeIcon = { job: Briefcase, general: Megaphone, test: ClipboardList, class: Video };
 const DESKTOP_NAV = [...NAV_ITEMS, { to: '/ranks', label: 'Ranks', icon: Trophy }];
@@ -33,6 +34,7 @@ function NotificationPanel({ onClose }) {
           <X className="h-4 w-4" />
         </button>
       </div>
+      <PushToggle compact />
       <div className="max-h-[min(60vh,520px)] overflow-y-auto overscroll-contain">
         {list.length === 0 && <div className="p-6 text-center text-xs text-slate-500">No notifications yet.</div>}
         {list.map((n) => {

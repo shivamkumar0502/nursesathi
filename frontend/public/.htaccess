@@ -16,9 +16,9 @@
   RewriteRule ^ index.html [L]
 </IfModule>
 
-# index.html must never be cached, otherwise users keep old JS file names after a deploy
+# index.html and the app's service worker must never be cached, otherwise users keep old files after a deploy
 <IfModule mod_headers.c>
-  <FilesMatch "index\.html$">
+  <FilesMatch "^(index\.html|sw\.js)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
   # Vite puts hashed (never-changing) files under /assets/

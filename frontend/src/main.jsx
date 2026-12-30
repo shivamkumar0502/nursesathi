@@ -7,8 +7,10 @@ import { SiteProvider } from './lib/site';
 import { NotificationProvider } from './lib/notifications';
 import './index.css';
 import { markDeviceTier } from './lib/motion';
+import { startApp } from './lib/pwa';
 
 markDeviceTier();
+startApp();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -7,6 +7,7 @@ import { useApi, useTitle } from '../../lib/hooks';
 import Icon, { COLORS } from '../../components/Icon';
 import TestCard from '../../components/TestCard';
 import JobCard from '../../components/JobCard';
+import InstallBanner from '../../components/InstallBanner';
 import { ErrorBox, CardSkeleton } from '../../components/ui';
 import { usePauseOffscreen, useTilt } from '../../lib/motion';
 
@@ -160,6 +161,8 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <InstallBanner />
 
       {/* Featured tests */}
       <div className="space-y-3">

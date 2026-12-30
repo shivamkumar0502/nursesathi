@@ -1,5 +1,6 @@
 // Small helper for calling the backend API.
 const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+export const API_BASE = BASE;
 const TOKEN_KEY = 'ns_token';
 
 export const getToken = () => {
