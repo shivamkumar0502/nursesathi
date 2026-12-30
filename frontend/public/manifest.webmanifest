@@ -2,7 +2,10 @@
   "name": "Nurse Sathi — Nursing Officer Test Series",
   "short_name": "Nurse Sathi",
   "description": "Mock tests, PYQs, all-India rank, detailed solutions and nursing job alerts.",
+  "id": "/",
   "start_url": "/",
+  "lang": "en-IN",
+  "categories": ["education"],
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
@@ -12,5 +15,10 @@
     { "src": "/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Test Series", "url": "/tests", "icons": [{ "src": "/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Job Alerts", "url": "/jobs", "icons": [{ "src": "/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Video Classes", "url": "/classes", "icons": [{ "src": "/icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

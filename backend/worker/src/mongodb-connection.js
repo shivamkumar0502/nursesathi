@@ -6,6 +6,7 @@ import { handleContentApi } from "./content-api.js";
 import { handleAdminApi } from "./admin-api.js";
 import { handleFileApi } from "./file-api.js";
 import { handlePaymentApi } from "./payment-api.js";
+import { createsNotification, handlePushApi, newestNotificationId, queuePush, sendBatch, vapidKeys } from "./push-api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function isValidEmail(email) {
@@ -37,6 +38,8 @@ export class MongoDBConnection extends DurableObject {
   client;
   databasePromise;
   authAttempts = new Map();
+  pushAttempts = new Map();
+  pushKeysPromise;
 
   constructor(ctx, env) {
     super(ctx, env);
@@ -77,6 +80,50 @@ export class MongoDBConnection extends DurableObject {
         });
     }
     return this.databasePromise;
+  }
+
+  // One shared promise, so two first requests can never create two different key pairs.
+  pushKeys = () => {
+    this.pushKeysPromise ??= vapidKeys(this.ctx.storage).catch((error) => {
+      this.pushKeysPromise = undefined;
+      throw error;
+    });
+    return this.pushKeysPromise;
+  };
+
+  // High limit: many students on mobile data share one IP address.
+  isPushRateLimited = (request) => {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const now = Date.now();
+    if (this.pushAttempts.size > 5_000) this.pushAttempts.clear();
+    const current = this.pushAttempts.get(ip);
+    if (!current || current.resetAt <= now) {
+      this.pushAttempts.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return false;
+    }
+    current.count += 1;
+    return current.count > 100;
+  };
+
+  // Sends the next batch of phone notifications.
+  async alarm() {
+    await sendBatch(this.ctx.storage, await this.database(), this.pushKeys);
+  }
+
+  // Saves through the admin API and, if that added a notification, sends it to phones too.
+  async adminApi(request, db) {
+    if (!createsNotification(request.method, new URL(request.url).pathname)) return handleAdminApi(request, db, this.env);
+    const before = await newestNotificationId(db);
+    const response = await handleAdminApi(request, db, this.env);
+    if (response?.ok) {
+      try {
+        if ((await newestNotificationId(db)) !== before) await queuePush(this.ctx.storage);
+      } catch (error) {
+        // The admin's change is already saved: a push problem must not show as a failed save.
+        console.error("Push could not be queued", { message: error?.message });
+      }
+    }
+    return response;
   }
 
   isAuthRateLimited(request) {
@@ -273,6 +320,9 @@ export class MongoDBConnection extends DurableObject {
       const contentApiResponse = await handleContentApi(request, db, this.env);
       if (contentApiResponse) return contentApiResponse;
 
+      const pushApiResponse = await handlePushApi(request, db, this.pushKeys, this.isPushRateLimited);
+      if (pushApiResponse) return pushApiResponse;
+
       const fileApiResponse = await handleFileApi(request, db, this.env);
       if (fileApiResponse) return fileApiResponse;
 
@@ -280,7 +330,7 @@ export class MongoDBConnection extends DurableObject {
       if (paymentApiResponse) return paymentApiResponse;
 
 
-      const adminApiResponse = await handleAdminApi(request, db, this.env);
+      const adminApiResponse = await this.adminApi(request, db);
       if (adminApiResponse) return adminApiResponse;
 
       if (request.method === "POST" && path === "/api/auth/register") {

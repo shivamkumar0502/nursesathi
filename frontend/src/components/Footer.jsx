@@ -15,6 +15,7 @@ const TRACK = [
   { to: '/profile', label: 'My test history' },
   { to: '/jobs', label: 'Nursing job alerts' },
   { to: '/about', label: 'About Nurse Sathi' },
+  { to: '/app', label: 'Install the app' },
 ];
 
 const digits = (v) => String(v || '').replace(/\D/g, '');

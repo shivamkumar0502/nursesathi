@@ -4,7 +4,7 @@ import { Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import { useTitle } from '../../lib/hooks';
 import { useSite } from '../../lib/site';
 
-const UPDATED = '20 December 2026';
+const UPDATED = '30 December 2026';
 
 const digits = (v) => String(v || '').replace(/\D/g, '');
 const withCountry = (v) => (digits(v).length === 10 ? `91${digits(v)}` : digits(v));
@@ -108,6 +108,7 @@ export default function Privacy() {
             items={[
               'Tests you attempt, your answers, score, accuracy, time taken and all-India rank',
               'Your Premium plan and its expiry date',
+              'If you turn on phone notifications: the notification address your browser gives us. It is not linked to your name or account, and is deleted when you turn notifications off',
               'The type of browser or device you last logged in from, so that only one login is active at a time',
             ]}
           />
@@ -157,6 +158,10 @@ export default function Privacy() {
               <>
                 <strong>YouTube (Google)</strong> — plays video classes; YouTube may collect data under Google&apos;s privacy
                 policy when you play a video
+              </>,
+              <>
+                <strong>Your browser&apos;s notification service</strong> (Google, Apple, Mozilla or Microsoft) — delivers phone
+                notifications, only if you turn them on
               </>,
               <>
                 <strong>Google Fonts</strong> — delivers the fonts used on the pages
